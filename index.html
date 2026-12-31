@@ -88,8 +88,8 @@
   .avatar{ position:relative; display:flex; align-items:center; justify-content:center; border-radius:50%; font-weight:900; color:#fff; flex-shrink:0; }
   .dealer-badge{ position:absolute; right:-8px; top:-4px; font-weight:900; background:#fff; color:#000; border-radius:999px; padding:0 4px; }
   .backfan{ display:flex; justify-content:center; align-items:flex-start; }
-  .center-area{ position:absolute; left:50%; top:43%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; z-index:4; }
-  .color-chip{ display:flex; align-items:center; gap:8px; border-radius:999px; background:rgba(0,0,0,.45); padding:4px 12px; margin-top:8px; }
+  .center-area{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; z-index:4; }
+  .color-chip{ display:flex; align-items:center; gap:12px; border-radius:999px; background:rgba(0,0,0,.45); padding:8px 20px; margin-top:8px; }
   .turn-banner{ margin-top:8px; border-radius:999px; padding:4px 16px; font-weight:900; color:#fff; background:#e23636; }
   .uno-banner{ position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; pointer-events:none; }
   .uno-banner .big{ font-weight:900; font-style:italic; color:#ffd83d; text-shadow:3px 3px 0 #c40e0e, 0 6px 24px rgba(0,0,0,.5); letter-spacing:-.03em; text-align:center; }
@@ -116,6 +116,8 @@
   .myhand-wrap{ position:absolute; left:0; right:0; z-index:10; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
   .myhand{ display:flex; align-items:flex-end; justify-content:center; pointer-events:auto; }
   .fly{ position:absolute; z-index:40; pointer-events:none; }
+  .draw-hint{ position:absolute; top:50%; transform:translateY(-50%); color:#fff; pointer-events:none; text-shadow:0 2px 8px rgba(0,0,0,.55); animation:drawHint .8s ease-in-out infinite; z-index:6; }
+  @keyframes drawHint{ 0%,100%{ margin-left:0; } 50%{ margin-left:9px; } }
   .drag-ghost{ position:fixed; z-index:50; pointer-events:none; }
 
   @keyframes unoPop{ 0%{ transform:scale(.6); opacity:0; } 60%{ transform:scale(1.12); opacity:1; } 100%{ transform:scale(1); opacity:1; } }
@@ -155,7 +157,7 @@
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 12:25";
+var BUILD_STAMP = "最終更新：12月31日 12:31";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -2364,7 +2366,7 @@ function processTransitions(){
   var deckC = centerOfEl($("deck-el"));
   var myIdx = myPublicIdx();
   if (top){
-    flies.filter(function(x){ return x.park && x.uid === top.uid; }).forEach(function(x){ removeFly(x.id); });
+    flies.filter(function(x){ return x.park && x.uid === top.uid; }).forEach(function(x){ var fid = x.id; setTimeout(function(){ removeFly(fid); }, 430); });
   }
   if (top && pv.topUid && top.uid !== pv.topUid && discardC){
     var actor = pv.current;
@@ -2528,19 +2530,20 @@ function updateGame(){
     }
     html += '</div>';
   });
+  var showDrawHint = myTurn && !blocked && !view.link && !myDrawnUid && !handPhys.some(function(c){ return playable[c.uid]; });
   /* center */
   html += '<div class="center-area"><div style="display:flex;align-items:flex-start;gap:' + Math.max(14, 30 * u) + 'px">'
-    + '<button type="button" id="deck-el" aria-label="山札から引く" style="position:relative;background:none;border:none;padding:0">' + cardBackHTML(centerCardW)
-    + '<span style="position:absolute;bottom:-8px;right:-8px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-weight:900;padding:2px 6px;font-size:' + Math.max(9, 12 * u) + 'px">' + view.deckCount + '</span></button>'
+    + '<button type="button" id="deck-el" aria-label="山札から引く" style="position:relative;background:none;border:none;padding:0">' + cardBackHTML(centerCardW) + (showDrawHint ? '<span class="draw-hint" style="font-size:' + Math.max(18, 30 * u) + 'px;left:-' + Math.max(30, 46 * u) + 'px">▶</span>' : '')
+    + '<span style="position:absolute;bottom:-8px;right:-8px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-weight:900;padding:2px 6px;font-size:' + Math.max(9, 12 * u) + 'px">' + view.deckCount + ' 枚</span></button>'
     + '<div id="discard-el" style="position:relative;transform:rotate(-4deg)">'
     + (top ? cardHTML(top, centerCardW, { dark: view.side === "dark", colorAssist: colorAssist }) : '<div style="width:' + centerCardW + 'px;height:' + (centerCardW * 1.55) + 'px"></div>')
     + (view.pendingDraw > 0 ? '<span style="position:absolute;top:-12px;right:-20px;border-radius:999px;padding:2px 8px;font-weight:900;color:#fff;white-space:nowrap;font-size:' + Math.max(9, 12 * u) + 'px;background:#e23636">+' + view.pendingDraw + ' 累積中</span>' : '')
     + '</div></div>'
-    + '<div class="color-chip"><span style="display:inline-block;border-radius:4px;width:' + Math.max(12, 17 * u) + 'px;height:' + Math.max(12, 17 * u) + 'px;background:' + (COLOR_HEX[view.currentColor] || "#888") + ';border:1.5px solid #fff"></span>'
-    + '<span style="font-weight:900;color:#fff;font-size:' + Math.max(10, 13 * u) + 'px">' + esc(COLOR_LABEL[view.currentColor] || "") + '</span>'
+    + '<div class="color-chip"><span style="display:inline-block;border-radius:4px;width:' + Math.max(24, 34 * u) + 'px;height:' + Math.max(24, 34 * u) + 'px;background:' + (COLOR_HEX[view.currentColor] || "#888") + ';border:1.5px solid #fff"></span>'
+    + '<span style="font-weight:900;color:#fff;font-size:' + Math.max(20, 26 * u) + 'px">' + esc(COLOR_LABEL[view.currentColor] || "") + '</span>'
     + '<span class="spin-arrow' + (view.direction === 1 ? "" : " rev") + '" style="font-size:' + Math.max(12, 17 * u) + 'px">⟳</span>'
     + '<span style="color:#d1fae5;font-size:' + Math.max(9, 12 * u) + 'px">捨て札 ' + view.discardCount + ' 枚</span></div>'
-    + (myTurn && !blocked ? '<div class="turn-banner uno-pop" style="font-size:' + Math.max(11, 15 * u) + 'px">あなたの番です</div>' : '')
+    + (myTurn && !blocked ? '<div class="turn-banner" style="font-size:' + Math.max(11, 15 * u) + 'px">あなたの番です</div>' : '')
     + (view.phase === "playing" && view.current >= 0 && !myTurn && view.players[view.current] ? '<div style="margin-top:8px;font-weight:700;color:#ecfdf5;font-size:' + Math.max(10, 13 * u) + 'px;text-shadow:0 1px 3px rgba(0,0,0,.7)">' + esc(view.players[view.current].name) + ' の番…</div>' : '')
     + '</div>';
   /* UNO banner / wheel */
@@ -2681,12 +2684,6 @@ function updateGame(){
   if (myTurn && !blocked && !view.link){
     if (myDrawnUid){
       html += '<button type="button" class="act-btn" id="btn-pass" style="font-size:' + Math.max(11, 14 * u) + 'px;background:#6b7280">パス（引いたカードを出さない）</button>';
-    } else {
-      html += '<button type="button" class="act-btn" id="btn-draw" style="font-size:' + Math.max(11, 14 * u) + 'px;background:#1256A0">'
-        + (view.pendingDraw > 0 ? view.pendingDraw + " 枚引く"
-          : view.settings.variant === "attack" ? "ランチャーを押す"
-          : view.settings.progressive ? "出るまで引く" : "山札から1枚引く")
-        + '</button>';
     }
   }
   html += '</div>';
