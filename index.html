@@ -1,0 +1,2872 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>UNO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800;900&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#10182b; --surface:#1b2742; --text:#f2f5fb; --dim:#9fb0cc; --border:#31456b;
+    --accent:#c40e0e; --red:#e23636;
+    font-family:"M PLUS Rounded 1c", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#eef2fa; --surface:#ffffff; --text:#1c2436; --dim:#5d6b85; --border:#d3dcee; }
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--text); padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){ min-height:2rem; }
+  button{ font-family:inherit; cursor:pointer; touch-action:manipulation; }
+  input,select{ font-family:inherit; }
+  .name-input::placeholder{ color:var(--dim); opacity:.2; }
+  .hidden{ display:none !important; }
+
+  #warn-banner{ background:#b45309; color:#fff; font-weight:700; font-size:13px; text-align:center; padding:8px 12px; }
+  #netbar{ display:flex; align-items:center; gap:6px; justify-content:center; font-size:11px; color:var(--dim); padding:4px 8px 0; }
+  .netdot{ width:9px; height:9px; border-radius:50%; background:#9ca3af; display:inline-block; }
+  .netdot.on{ background:#2e9e4f; } .netdot.wait{ background:#e8c832; }
+
+  .footer{ text-align:center; font-size:11px; color:var(--dim); padding:8px 4px 10px; }
+  .footer a{ color:var(--dim); }
+
+  /* ---------- buttons / forms ---------- */
+  .btn{ border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:12px; padding:10px 16px; font-weight:700; font-size:14px; }
+  .btn:disabled{ opacity:.4; cursor:default; }
+  .btn-red{ background:#c40e0e; border-color:#c40e0e; color:#fff; font-weight:900; }
+  .btn-big{ width:100%; border-radius:16px; padding:16px; font-size:20px; }
+  .btn-danger{ color:#e23636; }
+  .text-input{ width:100%; border-radius:12px; border:1px solid var(--border); background:var(--bg); color:var(--text); padding:12px; font-size:18px; }
+  .sel{ width:100%; margin-top:4px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); padding:8px; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:6px 12px; font-size:14px; font-weight:700; background:var(--surface); }
+  .dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .toggle-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; cursor:pointer; }
+  .toggle-row input{ width:24px; height:24px; flex-shrink:0; }
+  .toggle-row .note{ display:block; font-size:12px; color:var(--dim); }
+
+  /* ---------- entry ---------- */
+  .entry-wrap{ min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; background:#0a1120; }
+  .entry-stage{ position:relative; width:100%; max-width:min(1100px,177.78vh); border-radius:18px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.5); display:flex; flex-direction:column; background:radial-gradient(ellipse at center,#12805a 0%,#0b5d43 55%,#073f2d 100%); }
+  @media (min-width:640px){ .entry-stage{ flex-direction:row; aspect-ratio:16/9; max-height:94vh; } }
+  .entry-left{ position:relative; flex:1; display:none; align-items:center; justify-content:center; }
+  @media (min-width:640px){ .entry-left{ display:flex; } }
+  .entry-left .caption{ position:absolute; bottom:20px; left:0; right:0; text-align:center; font-weight:700; color:#ecfdf5; font-size:14px; text-shadow:0 1px 4px rgba(0,0,0,.7); padding:0 24px; }
+  .entry-form{ width:100%; flex-shrink:0; display:flex; flex-direction:column; justify-content:center; padding:24px; background:var(--surface); color:var(--text); }
+  @media (min-width:640px){ .entry-form{ width:340px; } }
+  .fan{ display:flex; align-items:flex-end; justify-content:center; }
+
+  /* ---------- lobby ---------- */
+  .lobby-wrap{ min-height:100vh; background:var(--bg); color:var(--text); }
+  .lobby-main{ margin:0 auto; max-width:1152px; padding:0 16px 24px; }
+  @media (min-width:1024px){ .lobby-main{ display:grid; grid-template-columns:minmax(300px,370px) 1fr; column-gap:20px; align-items:start; } }
+  .panel-card{ background:var(--surface); border-radius:24px; padding:16px; margin-top:16px; }
+  @media (min-width:1024px){ .panel-settings{ grid-column:2; grid-row:1 / span 4; margin-top:16px; } .col-start{ grid-column:1; } }
+  .variant-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  @media (min-width:640px){ .variant-grid{ grid-template-columns:1fr 1fr 1fr; } }
+  .variant-btn{ border-radius:16px; padding:12px; text-align:left; border:1px solid var(--border); background:var(--bg); color:var(--text); }
+  .variant-btn.sel{ background:#c40e0e; color:#fff; }
+  .variant-btn .vname{ display:block; font-weight:900; }
+  .variant-btn .vdesc{ display:block; font-size:11px; margin-top:2px; color:var(--dim); }
+  .variant-btn.sel .vdesc{ color:#ffd9d9; }
+  .divide > * + *{ border-top:1px solid var(--border); }
+  .sel-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:16px; }
+
+  /* ---------- game stage ---------- */
+  .game-wrap{ min-height:100vh; display:flex; flex-direction:column; background:#0a1120; }
+  .stage-holder{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; }
+  .portrait-note{ font-size:12px; font-weight:700; color:#9fb0cc; padding-bottom:4px; }
+  .stage{ position:relative; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.5); background:radial-gradient(ellipse at center,#12805a 0%,#0b5d43 55%,#073f2d 100%); flex-shrink:0; }
+  .stage-topbar{ position:absolute; left:0; right:0; top:0; z-index:30; display:flex; align-items:center; gap:8px; padding:6px 12px; }
+  .stage-topbar .tbtn{ border:none; border-radius:8px; padding:4px 10px; font-weight:700; background:rgba(255,255,255,.92); color:#1c2436; }
+  .seat{ position:absolute; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; z-index:5; }
+  .avatar{ position:relative; display:flex; align-items:center; justify-content:center; border-radius:50%; font-weight:900; color:#fff; flex-shrink:0; }
+  .dealer-badge{ position:absolute; right:-8px; top:-4px; font-weight:900; background:#fff; color:#000; border-radius:999px; padding:0 4px; }
+  .backfan{ display:flex; justify-content:center; align-items:flex-start; }
+  .center-area{ position:absolute; left:50%; top:43%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; z-index:4; }
+  .color-chip{ display:flex; align-items:center; gap:8px; border-radius:999px; background:rgba(0,0,0,.45); padding:4px 12px; margin-top:8px; }
+  .turn-banner{ margin-top:8px; border-radius:999px; padding:4px 16px; font-weight:900; color:#fff; background:#e23636; }
+  .uno-banner{ position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .uno-banner .big{ font-weight:900; font-style:italic; color:#ffd83d; text-shadow:3px 3px 0 #c40e0e, 0 6px 24px rgba(0,0,0,.5); letter-spacing:-.03em; text-align:center; }
+  .wheel-pop{ position:absolute; left:50%; top:15%; transform:translateX(-50%); z-index:30; border-radius:16px; background:rgba(0,0,0,.7); padding:8px 16px; text-align:center; pointer-events:none; }
+  .pending-wrap{ position:absolute; left:0; right:0; bottom:8px; z-index:30; display:flex; justify-content:center; padding:0 12px; pointer-events:none; }
+  .pending-card{ width:100%; max-width:448px; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); pointer-events:auto; background:var(--surface); color:var(--text); }
+  .play-modal-wrap{ position:absolute; left:0; right:0; bottom:0; z-index:30; display:flex; justify-content:center; padding:0 12px 12px; }
+  .play-modal{ width:100%; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); background:var(--surface); color:var(--text); }
+  .color-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .color-btn{ border:none; border-radius:16px; padding:20px 0; font-weight:900; color:#fff; font-size:15px; }
+  .target-chip{ border:1px solid var(--border); border-radius:999px; padding:8px 12px; font-size:14px; font-weight:700; background:var(--bg); color:var(--text); }
+  .target-chip.sel{ background:#e23636; color:#fff; border-color:#e23636; }
+  .logpanel{ position:absolute; right:0; top:0; bottom:0; z-index:30; overflow-y:auto; padding:12px; background:rgba(10,16,28,.94); color:#e5e7eb; }
+  .logpanel li{ border-bottom:1px solid rgba(255,255,255,.1); padding-bottom:4px; font-size:12px; }
+  .logpanel ul{ list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .end-overlay{ position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); padding:0 12px; }
+  .end-card{ width:100%; max-width:448px; border-radius:24px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,.5); max-height:100%; overflow-y:auto; background:var(--surface); color:var(--text); }
+  .end-card table{ width:100%; font-size:14px; border-collapse:collapse; margin-top:16px; }
+  .end-card td,.end-card th{ padding:6px 0; }
+  .end-card tbody tr{ border-top:1px solid var(--border); }
+  .my-info{ position:absolute; z-index:20; }
+  .action-col{ position:absolute; z-index:20; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .act-btn{ border:none; border-radius:12px; padding:10px 16px; font-weight:900; color:#fff; }
+  .myhand-wrap{ position:absolute; left:0; right:0; z-index:10; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
+  .myhand{ display:flex; align-items:flex-end; justify-content:center; pointer-events:auto; }
+  .fly{ position:absolute; z-index:40; pointer-events:none; }
+  .drag-ghost{ position:fixed; z-index:50; pointer-events:none; }
+
+  @keyframes unoPop{ 0%{ transform:scale(.6); opacity:0; } 60%{ transform:scale(1.12); opacity:1; } 100%{ transform:scale(1); opacity:1; } }
+  .uno-pop{ animation:unoPop .35s ease both; }
+  @keyframes spinZ{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
+  .spin-arrow{ display:inline-block; color:#fff; line-height:1; animation:spinZ 5s linear infinite; }
+  .spin-arrow.rev{ animation-direction:reverse; }
+
+  #toast{ position:fixed; left:50%; bottom:96px; z-index:60; transform:translateX(-50%); border-radius:999px; padding:8px 16px; font-size:14px; font-weight:700; color:#fff; background:#b91c1c; box-shadow:0 10px 30px rgba(0,0,0,.4); max-width:92vw; text-align:center; }
+
+  /* ---------- gallery ---------- */
+  .gallery-wrap{ position:fixed; inset:0; z-index:55; overflow-y:auto; background:var(--bg); color:var(--text); }
+  .gallery-inner{ margin:0 auto; max-width:896px; padding:16px; }
+  .gtab{ border:1px solid var(--border); border-radius:999px; padding:6px 12px; font-size:14px; font-weight:700; background:var(--surface); color:var(--text); }
+  .gtab.sel{ background:#c40e0e; color:#fff; border-color:#c40e0e; }
+
+  .ucard{ position:relative; overflow:hidden; flex-shrink:0; }
+</style>
+</head>
+<body>
+<div id="warn-banner" class="hidden"></div>
+<div id="netbar"><span id="net-dot" class="netdot wait"></span><span id="net-txt">接続の準備中…</span><span id="net-updated"></span></div>
+<div id="screen"></div>
+<div id="toast" class="hidden" role="alert"></div>
+<div id="gallery-root"></div>
+<script>
+"use strict";
+/* ============================================================
+   UNO（テレみゲームアリーナ公開用クライアント版）
+   同期方式は他のアリーナ公開ゲームと同じ MQTT クライアント同期。
+   - ルームは1つだけ（BASE トピック固定）・招待コードなし・最大10人
+   - 進行役（ドライバー）端末がシード決定論シャッフルと配布を行い、
+     手札は本人の端末へ個別トピック（/deal/<id>）でのみ届ける。
+     共有ステートに他人の手札は入らない（枚数だけ）。
+   - 共有ステートは stamp 付きでフィールド単位に取り込む。
+   - コメント／定型リアクション機能は付けない。
+   ============================================================ */
+var VER = 1;
+var BASE = "teremi-uno/v1/main";
+var BUILD_STAMP = "最終更新：12月31日 11:53";
+
+/* ---------- utils ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function rid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+function lsGet(k, fb){ try{ var v = localStorage.getItem(k); return v == null ? fb : v; }catch(e){ return fb; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+/* ---------- display-name guard ----------
+   Seat names and log lines are always rendered through scrubName().
+   The handle is the only name this page ever substitutes in. */
+var HANDLE_NAME = "テレみ";
+var BLOCKED_NAME_PATTERNS = [];
+function scrubName(text){
+  var out = String(text == null ? "" : text);
+  for (var i=0;i<BLOCKED_NAME_PATTERNS.length;i++) out = out.replace(BLOCKED_NAME_PATTERNS[i], HANDLE_NAME);
+  return out;
+}
+function safeName(n){ return scrubName(String(n == null ? "" : n).slice(0,20)) || "名無し"; }
+
+/* ---------- sound (WebAudio synth, no assets) ---------- */
+var Snd = (function(){
+  var actx = null, master = null, enabled = true, volume = 0.5;
+  function ac(){
+    if (typeof window === "undefined") return null;
+    try{
+      if (!actx){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        actx = new AC();
+        master = actx.createGain(); master.gain.value = volume * 0.6; master.connect(actx.destination);
+      }
+      if (actx.state === "suspended") actx.resume();
+      return actx;
+    }catch(e){ return null; }
+  }
+  function tone(freq, dur, o){
+    o = o || {};
+    var c = ac(); if (!c || !master || !enabled) return;
+    var t0 = c.currentTime + (o.delay || 0);
+    var osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(o.vol || 0.5, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  function noise(dur, o){
+    o = o || {};
+    var c = ac(); if (!c || !master || !enabled) return;
+    var t0 = c.currentTime + (o.delay || 0);
+    var len = Math.max(1, Math.floor(c.sampleRate * dur));
+    var buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (var i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+    var src = c.createBufferSource(); src.buffer = buf;
+    var f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = o.freq || 1800;
+    var g = c.createGain(); g.gain.value = o.vol || 0.4;
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t0);
+  }
+  return {
+    setPrefs: function(on, vol){ enabled = on; volume = vol; if (master) master.gain.value = vol * 0.6; },
+    play: function(name){
+      if (!enabled) return;
+      switch(name){
+        case "play": tone(520,.09,{type:"triangle",vol:.5,slideTo:260}); noise(.06,{vol:.25,freq:2400}); break;
+        case "draw": noise(.07,{vol:.35,freq:1500}); tone(300,.06,{type:"triangle",vol:.25}); break;
+        case "shuffle": for (var i=0;i<5;i++) noise(.05,{vol:.3,delay:i*.06,freq:1200+i*250}); break;
+        case "uno": tone(880,.12,{type:"square",vol:.3}); tone(1318,.22,{type:"square",vol:.3,delay:.1}); break;
+        case "challengeWin": tone(660,.1,{type:"triangle",vol:.45}); tone(880,.16,{type:"triangle",vol:.45,delay:.09}); break;
+        case "challengeLose": tone(330,.14,{type:"triangle",vol:.45,slideTo:220}); tone(220,.2,{type:"triangle",vol:.4,delay:.12}); break;
+        case "fanfare": [523,659,784,1046].forEach(function(f,i){ tone(f,.16,{type:"triangle",vol:.45,delay:i*.11}); }); break;
+        case "matchEnd": [523,659,784,1046,784,1046,1318].forEach(function(f,i){ tone(f,.2,{type:"triangle",vol:.45,delay:i*.13}); }); break;
+        case "click": tone(700,.05,{type:"triangle",vol:.3}); break;
+        case "spin": for (var j=0;j<8;j++) tone(500+j*60,.05,{type:"square",vol:.18,delay:j*.07}); break;
+        case "launch": noise(.16,{vol:.6,freq:900}); tone(200,.18,{type:"sawtooth",vol:.25,slideTo:700}); break;
+        case "flip": tone(400,.16,{type:"triangle",vol:.4,slideTo:900}); break;
+        case "skip": tone(440,.09,{type:"square",vol:.25}); tone(440,.09,{type:"square",vol:.25,delay:.13}); break;
+      }
+    }
+  };
+})();
+
+/* ---------- card faces / rendering (uno-2 と同じデザイン仕様) ---------- */
+var COLOR_HEX = { red:"#C40E0E", yellow:"#E8C832", green:"#2E9E4F", blue:"#1256A0", pink:"#E84393", teal:"#0FA3A3", purple:"#7D3C98", orange:"#E67E22", wild:"#171717" };
+var COLOR_LABEL = { red:"赤", yellow:"黄", green:"緑", blue:"青", pink:"ピンク", teal:"ティール", purple:"紫", orange:"オレンジ", wild:"ワイルド" };
+var COLOR_MARK = { red:"●", yellow:"▲", green:"■", blue:"◆", pink:"★", teal:"⬟", purple:"⬢", orange:"✚", wild:"✦" };
+var WILD_KINDS = { wild:1, wild2:1, wild4:1, wild6:1, wild10:1, wildDrawColor:1, wildRoulette:1, wildHit4:1, pointing:1, wildDare:1, tradeHands:1, swapHands:1, targetDraw2:1, wildSkip:1, wildReverse:1, wildSkip2:1 };
+function isWildFace(f){ return !!WILD_KINDS[f.kind]; }
+function isWildKind(k){ return !!WILD_KINDS[k]; }
+function symbolText(f){
+  switch(f.kind){
+    case "num": return String(f.value == null ? "" : f.value);
+    case "skip": return "⊘";
+    case "reverse": return "⇄";
+    case "draw1": return "+1";
+    case "draw2": return "+2";
+    case "draw4": return "+4";
+    case "draw5": return "+5";
+    case "flip": return "⇅";
+    case "skipAll": return "⊘⊘";
+    case "discardAll": return "⇊";
+    case "hit2": return "+2";
+    case "wild": return "";
+    case "wild2": return "+2";
+    case "wild4": return "+4";
+    case "wild6": return "+6";
+    case "wild10": return "+10";
+    case "wildDrawColor": return "色";
+    case "wildRoulette": return "回";
+    case "wildHit4": return "+4";
+    case "pointing": return "+2";
+    case "wildDare": return "?";
+    case "tradeHands": return "⇄";
+    case "swapHands": return "⇄";
+    case "targetDraw2": return "+2";
+    case "wildSkip": return "⊘";
+    case "wildReverse": return "⇄";
+    case "wildSkip2": return "⊘⊘";
+    default: return "";
+  }
+}
+function subLabel(f){
+  switch(f.kind){
+    case "hit2": case "wildHit4": return "HIT";
+    case "pointing": return "指差し";
+    case "targetDraw2": return "狙う";
+    case "tradeHands": case "swapHands": return "交換";
+    case "discardAll": return "全捨て";
+    case "wildDrawColor": return "カラー";
+    case "wildRoulette": return "ルーレット";
+    case "wildDare": return "デア";
+    case "skipAll": return "全員";
+    default: return "";
+  }
+}
+function cardBackHTML(w, extraStyle){
+  var h = w * 87 / 56;
+  return '<div class="ucard" aria-label="カードの裏面" style="width:'+w+'px;height:'+h+'px;border-radius:'+(w*0.09)+'px;background:#101010;border:'+Math.max(1.5,w*0.028)+'px solid #f5f5f5;box-shadow:0 2px 6px rgba(0,0,0,.45);'+(extraStyle||'')+'">'
+    + '<div style="position:absolute;left:8%;top:16%;width:84%;height:68%;background:#C40E0E;border-radius:50%;transform:rotate(-30deg)"></div>'
+    + '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#FFD83D;font-weight:900;font-style:italic;font-size:'+(w*0.34)+'px;transform:rotate(-12deg);text-shadow:1px 1px 0 #7a0a0a;letter-spacing:-0.05em">UNO</div></div>';
+}
+function cardHTML(f, w, opts){
+  opts = opts || {};
+  if (!f) return cardBackHTML(w, opts.style || "");
+  var h = w * 87 / 56;
+  var hex = COLOR_HEX[f.color] || "#333";
+  var wild = isWildFace(f);
+  var sym = symbolText(f), sub = subLabel(f);
+  var underline = f.kind === "num" && (f.value === 6 || f.value === 9);
+  var ovalColors = opts.dark ? ["#E84393","#0FA3A3","#7D3C98","#E67E22"] : ["#C40E0E","#E8C832","#2E9E4F","#1256A0"];
+  var fontSize = sym.length <= 1 ? w*0.52 : sym.length === 2 ? w*0.42 : w*0.3;
+  var shadow = opts.selected ? "0 0 0 3px #FFC93C, 0 10px 18px rgba(0,0,0,.5)"
+    : opts.jumpable ? "0 0 0 3px #4dd0e1, 0 6px 14px rgba(0,0,0,.5)"
+    : opts.playable ? "0 0 0 2px rgba(255,255,255,.85), 0 8px 16px rgba(0,0,0,.5)"
+    : "0 2px 6px rgba(0,0,0,.45)";
+  var transform = opts.selected ? "translateY(-14px)" : opts.playable ? "translateY(-6px)" : "none";
+  var html = '<div class="ucard" role="'+(opts.clickable?'button':'img')+'" aria-label="'+esc((COLOR_LABEL[f.color]||f.color)+" "+(sym||f.kind))+'" style="width:'+w+'px;height:'+h+'px;border-radius:'+(w*0.09)+'px;background:'+hex+';border:'+Math.max(1.5,w*0.028)+'px solid #f5f5f5;box-shadow:'+shadow+';opacity:'+(opts.dimmed?0.55:1)+';transform:'+transform+';transition:transform .18s ease, box-shadow .18s ease, opacity .18s ease;'+(opts.clickable?'cursor:pointer;':'')+(opts.style||'')+'">';
+  html += '<div style="position:absolute;left:7%;top:15%;width:86%;height:70%;border-radius:50%;transform:rotate(-30deg);background:'
+    + (wild ? 'conic-gradient(from 0deg, '+ovalColors[0]+' 0 25%, '+ovalColors[1]+' 25% 50%, '+ovalColors[2]+' 50% 75%, '+ovalColors[3]+' 75% 100%)' : '#ffffff')
+    + ';box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></div>';
+  html += '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">'
+    + '<span style="color:'+(wild?'#ffffff':hex)+';font-weight:900;font-size:'+fontSize+'px;line-height:1;'+(wild?'text-shadow:1px 1px 2px rgba(0,0,0,.6);':'')+(underline?'border-bottom:'+Math.max(2,w*0.05)+'px solid '+(wild?'#fff':hex)+';':'')+'">'+esc(sym)+'</span>'
+    + (sub ? '<span style="color:'+(wild?'#fff':hex)+';font-weight:800;font-size:'+(w*0.16)+'px;line-height:1.1;'+(wild?'text-shadow:1px 1px 2px rgba(0,0,0,.6);':'')+'">'+esc(sub)+'</span>' : '')
+    + (f.spin ? '<span style="font-size:'+(w*0.2)+'px;line-height:1">🌀</span>' : '')
+    + (f.link ? '<span style="font-size:'+(w*0.18)+'px;line-height:1;color:'+(wild?'#fff':hex)+';font-weight:900">∞</span>' : '')
+    + '</div>';
+  var corner = sym || "W";
+  var ub = underline ? 'border-bottom:'+Math.max(1.5,w*0.035)+'px solid #fff;' : '';
+  html += '<span style="position:absolute;left:'+(w*0.07)+'px;top:'+(w*0.04)+'px;color:#fff;font-weight:900;font-size:'+(w*0.2)+'px;line-height:1;'+ub+'">'+esc(corner)+'</span>';
+  html += '<span style="position:absolute;right:'+(w*0.07)+'px;bottom:'+(w*0.04)+'px;color:#fff;font-weight:900;font-size:'+(w*0.2)+'px;line-height:1;transform:rotate(180deg);'+ub+'">'+esc(corner)+'</span>';
+  if (opts.colorAssist) html += '<span style="position:absolute;right:'+(w*0.05)+'px;top:'+(w*0.03)+'px;color:#fff;font-size:'+(w*0.18)+'px;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.7)">'+esc(COLOR_MARK[f.color]||"")+'</span>';
+  html += '</div>';
+  return html;
+}
+
+/* ---------- game model (uno-2 game.ts の移植) ---------- */
+var LIGHT_COLORS = ["red","yellow","green","blue"];
+var DARK_COLORS = ["pink","teal","purple","orange"];
+function rngNext(state){
+  var a = (state + 0x6d2b79f5) | 0;
+  var t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, state: a };
+}
+function shuffleArr(items, seed){
+  var arr = items.slice(), s = seed | 0;
+  for (var i = arr.length - 1; i > 0; i--){
+    var r = rngNext(s); s = r.state;
+    var j = Math.floor(r.value * (i + 1));
+    var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  return { items: arr, state: s };
+}
+var _uidCounter = 0;
+function phys(light, dark){ _uidCounter += 1; var c = { uid: "c"+_uidCounter, light: light }; if (dark) c.dark = dark; return c; }
+function colorSet(color, opts){
+  opts = opts || {};
+  var faces = [];
+  faces.push({ color: color, kind: "num", value: 0 });
+  for (var v = 1; v <= 9; v++){ faces.push({ color: color, kind: "num", value: v }); faces.push({ color: color, kind: "num", value: v }); }
+  for (var i = 0; i < 2; i++){
+    faces.push({ color: color, kind: "skip" });
+    faces.push({ color: color, kind: "reverse" });
+    faces.push({ color: color, kind: opts.drawKind || "draw2" });
+  }
+  return faces;
+}
+function buildDeck(variant){
+  _uidCounter = 0;
+  var cards = [];
+  function push(f, dark){ cards.push(phys(f, dark)); }
+  var c, i, f;
+  if (variant === "standard" || variant === "teams" || variant === "speed"){
+    for (i=0;i<LIGHT_COLORS.length;i++){ var set = colorSet(LIGHT_COLORS[i]); for (var k=0;k<set.length;k++) push(set[k]); }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild4" });
+  } else if (variant === "spin"){
+    for (i=0;i<LIGHT_COLORS.length;i++){
+      c = LIGHT_COLORS[i]; var set2 = colorSet(c);
+      for (var k2=0;k2<set2.length;k2++){
+        f = set2[k2];
+        if (f.kind === "num" && (f.value===1||f.value===3||f.value===6||f.value===8)){
+          var dup = cards.filter(function(x){ return x.light.color===c && x.light.kind==="num" && x.light.value===f.value; }).length;
+          push(dup===0 ? { color:f.color, kind:f.kind, value:f.value, spin:true } : f);
+        } else push(f);
+      }
+    }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild4" });
+  } else if (variant === "party"){
+    for (i=0;i<LIGHT_COLORS.length;i++){
+      c = LIGHT_COLORS[i]; var set3 = colorSet(c);
+      for (var k3=0;k3<set3.length;k3++){
+        f = set3[k3];
+        if (f.kind === "num" && (f.value===2||f.value===5||f.value===7)){
+          var dup3 = cards.filter(function(x){ return x.light.color===c && x.light.kind==="num" && x.light.value===f.value; }).length;
+          push(dup3===0 ? { color:f.color, kind:f.kind, value:f.value, link:true } : f);
+        } else push(f);
+      }
+    }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"pointing" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild4" });
+  } else if (variant === "dare"){
+    for (i=0;i<LIGHT_COLORS.length;i++){ var set4 = colorSet(LIGHT_COLORS[i]); for (var k4=0;k4<set4.length;k4++) push(set4[k4]); }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wildDare" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild4" });
+  } else if (variant === "flex"){
+    for (i=0;i<LIGHT_COLORS.length;i++){
+      var set5 = colorSet(LIGHT_COLORS[i]);
+      for (var k5=0;k5<set5.length;k5++){
+        f = set5[k5];
+        if (f.kind === "skip") push({ color:f.color, kind:f.kind, flexAlt:"skipAll" });
+        else if (f.kind === "draw2") push({ color:f.color, kind:f.kind, flexAlt:"discardAll" });
+        else if (f.kind === "reverse") push({ color:f.color, kind:f.kind, flexAlt:"draw1" });
+        else if (f.kind === "num") push({ color:f.color, kind:f.kind, value:f.value, flexAlt:"num" });
+        else push(f);
+      }
+    }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild", flexAlt:"targetDraw2" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild4" });
+  } else if (variant === "flip"){
+    var lightFaces = [], darkFaces = [];
+    for (i=0;i<LIGHT_COLORS.length;i++){
+      c = LIGHT_COLORS[i];
+      lightFaces.push({ color:c, kind:"num", value:0 });
+      for (var v=1;v<=9;v++){ lightFaces.push({ color:c, kind:"num", value:v }); lightFaces.push({ color:c, kind:"num", value:v }); }
+      lightFaces.push({ color:c, kind:"skip" }, { color:c, kind:"skip" });
+      lightFaces.push({ color:c, kind:"reverse" }, { color:c, kind:"reverse" });
+      lightFaces.push({ color:c, kind:"draw1" }, { color:c, kind:"draw1" });
+      lightFaces.push({ color:c, kind:"flip" });
+    }
+    for (i=0;i<4;i++) lightFaces.push({ color:"wild", kind:"wild" });
+    for (i=0;i<4;i++) lightFaces.push({ color:"wild", kind:"wild2" });
+    for (i=0;i<DARK_COLORS.length;i++){
+      c = DARK_COLORS[i];
+      darkFaces.push({ color:c, kind:"num", value:0 });
+      for (var v2=1;v2<=9;v2++){ darkFaces.push({ color:c, kind:"num", value:v2 }); darkFaces.push({ color:c, kind:"num", value:v2 }); }
+      darkFaces.push({ color:c, kind:"draw5" }, { color:c, kind:"draw5" });
+      darkFaces.push({ color:c, kind:"reverse" }, { color:c, kind:"reverse" });
+      darkFaces.push({ color:c, kind:"skipAll" });
+      darkFaces.push({ color:c, kind:"flip" });
+    }
+    for (i=0;i<4;i++) darkFaces.push({ color:"wild", kind:"wild" });
+    for (i=0;i<4;i++) darkFaces.push({ color:"wild", kind:"wildDrawColor" });
+    for (i=0;i<lightFaces.length;i++) push(lightFaces[i], darkFaces[i]);
+  } else if (variant === "nomercy"){
+    for (i=0;i<LIGHT_COLORS.length;i++){
+      var set6 = colorSet(LIGHT_COLORS[i]);
+      for (var k6=0;k6<set6.length;k6++) push(set6[k6]);
+      push({ color:LIGHT_COLORS[i], kind:"draw4" });
+      push({ color:LIGHT_COLORS[i], kind:"draw4" });
+      push({ color:LIGHT_COLORS[i], kind:"discardAll" });
+    }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild6" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild10" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wildRoulette" });
+  } else if (variant === "allwild"){
+    function add(kind, n){ for (var q=0;q<n;q++) push({ color:"wild", kind:kind }); }
+    add("wild", 24); add("wildSkip", 12); add("wildReverse", 12); add("wildSkip2", 8);
+    add("wild4", 12); add("targetDraw2", 12); add("swapHands", 8); add("wild2", 12);
+  } else if (variant === "attack"){
+    for (i=0;i<LIGHT_COLORS.length;i++){
+      var facesA = colorSet(LIGHT_COLORS[i]).filter(function(x){ return x.kind !== "draw2"; });
+      for (var k7=0;k7<facesA.length;k7++) push(facesA[k7]);
+      push({ color:LIGHT_COLORS[i], kind:"hit2" });
+      push({ color:LIGHT_COLORS[i], kind:"hit2" });
+      push({ color:LIGHT_COLORS[i], kind:"discardAll" });
+    }
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wild" });
+    for (i=0;i<4;i++) push({ color:"wild", kind:"wildHit4" });
+    push({ color:"wild", kind:"tradeHands" });
+    push({ color:"wild", kind:"tradeHands" });
+  }
+  return cards;
+}
+function facePoints(face){
+  switch(face.kind){
+    case "num": return face.value || 0;
+    case "skip": case "reverse": case "draw2": case "flip": return 20;
+    case "draw1": return 10;
+    case "draw4": return 40;
+    case "draw5": return 20;
+    case "skipAll": case "discardAll": return 30;
+    case "hit2": return 20;
+    case "wild6": return 60;
+    case "wild10": return 100;
+    case "wildDrawColor": return 60;
+    case "wild": case "wild2": case "wild4": case "pointing": case "wildDare": case "tradeHands":
+    case "swapHands": case "wildSkip": case "wildReverse": case "wildSkip2": case "targetDraw2":
+    case "wildRoulette": case "wildHit4": return 50;
+    default: return 0;
+  }
+}
+function drawAmount(kind){
+  switch(kind){
+    case "draw1": return 1;
+    case "draw2": case "wild2": return 2;
+    case "draw4": case "wild4": case "wildHit4": return 4;
+    case "draw5": return 5;
+    case "wild6": return 6;
+    case "wild10": return 10;
+    case "hit2": return 2;
+    case "targetDraw2": return 2;
+    default: return 0;
+  }
+}
+var DARE_POOL = [
+  "片足で10秒立ってみせる","好きな動物の鳴き真似をする","次の自分の番まで語尾に「にゃん」を付けて話す",
+  "エアギターを5秒弾く","一番好きな食べ物を熱く語る（15秒）","ものまねを1つ披露する",
+  "次の自分の番まで腕組み禁止","笑顔のまま10秒キープ","自分の推しを全力でプレゼンする（15秒）",
+  "深呼吸を3回してから「勝つぞ」と宣言する","両手を頭の上でうさぎの耳にして5秒","最近あった嬉しいことを1つ言う"
+];
+var SPIN_LIST = ["almostUno","allDraw","changeColor","nextDraw2","extraTurn"];
+var WHEEL_LABEL = { almostUno:"ほぼウノ！手札を2枚まで捨てる", allDraw:"全員1枚引く", changeColor:"色を変えられる", nextDraw2:"次の人が2枚引く", extraTurn:"もう一度自分の番！" };
+var DEFAULT_SETTINGS = { variant:"standard", stacking:false, stackingMix:false, sevenZero:false, jumpIn:false, progressive:false, noChallenge:false, noCallout:false, targetScore:500, handSize:7, autoPassSec:30 };
+var VARIANTS = [
+  { id:"standard", name:"通常UNO", desc:"本家公式ルール・108枚" },
+  { id:"flip", name:"UNO Flip!", desc:"両面カード。フリップで全員の面が裏返る" },
+  { id:"nomercy", name:"No Mercy", desc:"スタッキング公式・25枚で脱落・ドロー6/10" },
+  { id:"allwild", name:"All Wild!", desc:"全カードがワイルド系。交換や狙い撃ち" },
+  { id:"attack", name:"Attack", desc:"山札の代わりにランチャー。0〜3枚が飛び出す" },
+  { id:"spin", name:"Spin", desc:"スピン記号でホイールを回す" },
+  { id:"flex", name:"Flex!", desc:"条件を満たすとフレックス面の効果が使える" },
+  { id:"dare", name:"Dare", desc:"ワイルドでお題。やるか4枚引くか" },
+  { id:"party", name:"Party!", desc:"リンクカードと指差しで盛り上がる" },
+  { id:"teams", name:"チーム戦", desc:"向かいの相手とペア。パートナーの手札が見える" },
+  { id:"speed", name:"スピードUNO", desc:"配布5枚・1手10秒・1ラウンド勝負" }
+];
+function variantName(id){ for (var i=0;i<VARIANTS.length;i++) if (VARIANTS[i].id===id) return VARIANTS[i].name; return id; }
+function colorName(c){ return COLOR_LABEL[c] || c; }
+function faceLabel(f){
+  if (f.kind === "num") return colorName(f.color) + "の" + f.value;
+  var names = { skip:"スキップ", reverse:"リバース", draw1:"ドロー1", draw2:"ドロー2", draw4:"ドロー4",
+    draw5:"ドロー5", wild:"ワイルド", wild2:"ワイルド・ドロー2", wild4:"ワイルド・ドロー4",
+    wild6:"ワイルド・ドロー6", wild10:"ワイルド・ドロー10", flip:"フリップ", skipAll:"全員スキップ",
+    wildDrawColor:"ワイルド・ドロー・カラー", wildRoulette:"ワイルド・ルーレット", discardAll:"ディスカード・オール",
+    hit2:"ヒット2", wildHit4:"ワイルド・ヒット4", tradeHands:"トレード・ハンズ", swapHands:"ワイルド・スワップ",
+    targetDraw2:"ターゲット・ドロー2", wildSkip:"ワイルド・スキップ", wildReverse:"ワイルド・リバース",
+    wildSkip2:"ワイルド・スキップ2人", pointing:"ポインティング", wildDare:"ワイルド・デア" };
+  return (f.color === "wild" ? "" : colorName(f.color) + "の") + (names[f.kind] || f.kind);
+}
+</script>
+<script>
+"use strict";
+/* ============================================================
+   ゲームエンジン（進行役＝ドライバー端末だけが保持する完全な状態 G）
+   uno-2 の server/src/actions.ts のエンジン部をそのまま移植。
+   G はネットワークに流れない。流れるのは buildPublic(G) の公開投影と、
+   各プレイヤー本人宛ての /deal だけ。
+   ============================================================ */
+function freshState(){
+  return {
+    settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+    phase: "lobby",
+    players: [],           // {id,name,cpu,lastSeen,seated,wantsPlay,hand,score,eliminated,unoReady,dareList}
+    deck: [], discard: [],
+    current: 0, direction: 1, currentColor: "red", side: "light", dealer: 0,
+    pendingDraw: 0, pendingKind: null, drawnUid: null,
+    challenge: null, dare: null, launcher: null, link: null, colorChoice: null,
+    unoVuln: -1, unoBanner: null, jump: null, wheel: null,
+    log: [], rng: (Date.now() % 2147483647) | 0, turnAt: Date.now(),
+    round: 0, roundWinner: -1, roundScores: null, teamScores: [0,0], matchWinner: -1,
+    matchId: "", destroyedAtMs: null
+  };
+}
+function gFaceOf(s, card){ return (s.settings.variant === "flip" && s.side === "dark" && card.dark) ? card.dark : card.light; }
+function gTopCard(s){ return s.discard.length ? s.discard[s.discard.length-1] : null; }
+function gTopFace(s){ var t = gTopCard(s); return t ? gFaceOf(s, t) : null; }
+function gLog(s, text){ s.log.push({ at: Date.now(), text: scrubName(text) }); if (s.log.length > 80) s.log.splice(0, s.log.length - 80); }
+function gRand(s){ var r = rngNext(s.rng); s.rng = r.state; return r.value; }
+function seatedIdxs(s){ var out = []; s.players.forEach(function(p,i){ if (p.seated) out.push(i); }); return out; }
+function aliveIdxs(s){ return seatedIdxs(s).filter(function(i){ return !s.players[i].eliminated; }); }
+function nextAlive(s, from, steps){
+  var alive = aliveIdxs(s); if (!alive.length) return from;
+  var idx = from;
+  for (var k = 0; k < steps; k++){
+    var j = idx;
+    do { j = (j + s.direction + s.players.length) % s.players.length; } while (alive.indexOf(j) < 0);
+    idx = j;
+  }
+  return idx;
+}
+function setTurn(s, idx){ s.current = idx; s.turnAt = Date.now(); s.drawnUid = null; }
+function matchesFace(s, face, top){
+  if (isWildKind(face.kind)) return true;
+  if (face.color === s.currentColor) return true;
+  if (face.kind === "num" && top.kind === "num" && face.value === top.value) return true;
+  if (face.kind !== "num" && face.kind === top.kind) return true;
+  return false;
+}
+var STACKABLE_KINDS = ["draw2","wild4","draw4","wild6","wild10"];
+function canStackOn(s, face){
+  if (s.pendingDraw <= 0 || !s.pendingKind) return false;
+  if (drawAmount(face.kind) <= 0) return false;
+  if (s.settings.variant === "nomercy") return true;
+  if (STACKABLE_KINDS.indexOf(face.kind) < 0 || STACKABLE_KINDS.indexOf(s.pendingKind) < 0) return false;
+  if (face.kind === s.pendingKind) return true;
+  return s.settings.stackingMix;
+}
+function flexCondition(s, p, face){
+  var n = 0;
+  p.hand.forEach(function(c){ if (gFaceOf(s, c).color === face.color) n++; });
+  return n >= 2;
+}
+function playableFaces(s, p){
+  var top = gTopFace(s); if (!top) return [];
+  var out = [];
+  p.hand.forEach(function(card){
+    var face = gFaceOf(s, card);
+    if (s.pendingDraw > 0){ if (canStackOn(s, face)) out.push({ card: card, face: face }); }
+    else if (matchesFace(s, face, top)) out.push({ card: card, face: face });
+    else if (face.flexAlt === "num" && flexCondition(s, p, face)) out.push({ card: card, face: face });
+  });
+  return out;
+}
+function ensureDeck(s){
+  if (s.deck.length > 0) return;
+  var top = s.discard.pop();
+  var rest = s.discard;
+  s.discard = top ? [top] : [];
+  var sh = shuffleArr(rest, (gRand(s) * 2147483647) | 0);
+  s.deck = sh.items;
+  gLog(s, "捨て札をシャッフルして山札に戻しました");
+}
+function drawCards(s, idx, n){
+  var p = s.players[idx], drawn = [];
+  for (var i = 0; i < n; i++){
+    ensureDeck(s);
+    var c = s.deck.pop();
+    if (!c) break;
+    p.hand.push(c); drawn.push(c);
+  }
+  if (drawn.length > 0) gLog(s, p.name + " が " + drawn.length + " 枚引いた（手札 " + p.hand.length + " 枚）");
+  checkMercy(s, idx);
+  return drawn;
+}
+function checkMercy(s, idx){
+  if (s.settings.variant !== "nomercy") return;
+  var p = s.players[idx];
+  if (!p.eliminated && p.hand.length >= 25){
+    p.eliminated = true;
+    gLog(s, p.name + " は手札25枚以上で脱落！");
+    var alive = aliveIdxs(s);
+    if (alive.length === 1) endRound(s, alive[0]);
+  }
+}
+function handPoints(s, idx){ return s.players[idx].hand.reduce(function(sum, c){ return sum + facePoints(gFaceOf(s, c)); }, 0); }
+function endRound(s, winnerIdx){
+  var seated = seatedIdxs(s), i;
+  s.roundWinner = winnerIdx;
+  s.challenge = null; s.dare = null; s.launcher = null; s.link = null; s.colorChoice = null;
+  s.pendingDraw = 0; s.pendingKind = null; s.unoVuln = -1;
+  var winner = s.players[winnerIdx];
+  if (s.settings.variant === "teams"){
+    var winTeam = winnerIdx % 2, gainWin = 0, gainLose = 0;
+    for (i = 0; i < seated.length; i++){
+      var ix = seated[i];
+      if (s.players[ix].eliminated) continue;
+      var pts = handPoints(s, ix);
+      if (ix % 2 !== winTeam) gainWin += pts;
+      else if (ix !== winnerIdx) gainLose += pts;
+    }
+    var ts = [s.teamScores[0] || 0, s.teamScores[1] || 0];
+    ts[winTeam] += gainWin; ts[1 - winTeam] += gainLose;
+    s.teamScores = ts;
+    for (i = 0; i < seated.length; i++) s.players[seated[i]].score = ts[seated[i] % 2] || 0;
+    s.roundScores = seated.map(function(ix){ return { idx: ix, gained: ix % 2 === winTeam ? gainWin : gainLose, handPoints: handPoints(s, ix) }; });
+    gLog(s, "ラウンド終了！ " + winner.name + " のチームが " + gainWin + " 点獲得");
+  } else {
+    var gained = 0;
+    s.roundScores = seated.map(function(ix){
+      var p2 = s.players[ix].eliminated ? 0 : handPoints(s, ix);
+      if (ix !== winnerIdx) gained += p2;
+      return { idx: ix, gained: 0, handPoints: p2 };
+    });
+    winner.score += gained;
+    s.roundScores = s.roundScores.map(function(r){ return r.idx === winnerIdx ? { idx: r.idx, gained: gained, handPoints: r.handPoints } : r; });
+    gLog(s, "ラウンド終了！ " + winner.name + " が " + gained + " 点獲得（累計 " + winner.score + " 点）");
+  }
+  var target = s.settings.targetScore;
+  var reached = target > 0 && seated.some(function(ix){ return s.players[ix].score >= target; });
+  if (target === 0 || reached){
+    s.phase = "matchEnd";
+    var best = -1, bestScore = -1;
+    for (i = 0; i < seated.length; i++){ if (s.players[seated[i]].score > bestScore){ bestScore = s.players[seated[i]].score; best = seated[i]; } }
+    s.matchWinner = best;
+    gLog(s, "マッチ終了！ 勝者は " + (best >= 0 ? s.players[best].name : ""));
+  } else {
+    s.phase = "roundEnd";
+  }
+  s.turnAt = Date.now();
+}
+function rotateHands(s){
+  var alive = aliveIdxs(s); if (alive.length < 2) return;
+  var hands = alive.map(function(i){ return s.players[i].hand; });
+  alive.forEach(function(idx, k){
+    var src = s.direction === 1 ? (k - 1 + alive.length) % alive.length : (k + 1) % alive.length;
+    s.players[idx].hand = hands[src];
+  });
+  gLog(s, "全員の手札が進行方向へ回りました");
+}
+function drawUntilColor(s, idx, color){
+  var p = s.players[idx], n = 0;
+  for (var guard = 0; guard < 200; guard++){
+    ensureDeck(s);
+    var c = s.deck.pop();
+    if (!c) break;
+    p.hand.push(c); n++;
+    if (gFaceOf(s, c).color === color) break;
+    if (s.deck.length === 0 && s.discard.length <= 1) break;
+  }
+  gLog(s, p.name + " は " + colorName(color) + " が出るまで " + n + " 枚引いた");
+  checkMercy(s, idx);
+}
+function resolveSpin(s, idx){
+  var outcome = SPIN_LIST[Math.floor(gRand(s) * SPIN_LIST.length)];
+  s.wheel = { outcome: outcome, byIdx: idx, at: Date.now() };
+  var p = s.players[idx], i;
+  if (outcome === "almostUno"){
+    while (p.hand.length > 2){
+      var c = p.hand.pop();
+      var top = s.discard.pop();
+      s.discard.push(c, top);
+    }
+    gLog(s, "スピン：ほぼウノ！ " + p.name + " は手札を2枚まで捨てた");
+  } else if (outcome === "allDraw"){
+    var alive = aliveIdxs(s);
+    for (i = 0; i < alive.length; i++) if (alive[i] !== idx) drawCards(s, alive[i], 1);
+    gLog(s, "スピン：全員1枚引く");
+  } else if (outcome === "changeColor"){
+    s.colorChoice = { idx: idx, reason: "spin" };
+    gLog(s, "スピン：" + p.name + " が色を変えられる");
+  } else if (outcome === "nextDraw2"){
+    var n = nextAlive(s, idx, 1);
+    drawCards(s, n, 2);
+    gLog(s, "スピン：" + s.players[n].name + " が2枚引く");
+  } else if (outcome === "extraTurn"){
+    gLog(s, "スピン：" + p.name + " はもう1回自分の番");
+  }
+}
+function applyPlay(s, idx, card, opts){
+  opts = opts || {};
+  var p = s.players[idx];
+  var face = gFaceOf(s, card);
+  var colorBefore = s.currentColor;
+  var wasLinkExtra = !!(s.link && s.link.idx === idx);
+  p.hand = p.hand.filter(function(c){ return c.uid !== card.uid; });
+  s.discard.push(card);
+  s.drawnUid = null;
+  if (s.link && s.link.idx === idx) s.link = null;
+  var effKind = (opts.useFlex && face.flexAlt) ? face.flexAlt : face.kind;
+  if (isWildKind(face.kind) || (opts.useFlex && face.flexAlt === "num")) s.currentColor = opts.chosenColor || s.currentColor;
+  else s.currentColor = face.color;
+  gLog(s, p.name + " が " + faceLabel(face) + (opts.useFlex && face.flexAlt ? "（フレックス）" : "") + " を出した");
+  if (p.hand.length === 1){
+    if (p.unoReady || s.settings.noCallout){ s.unoBanner = { idx: idx, at: Date.now() }; gLog(s, p.name + "「UNO!」"); }
+    else s.unoVuln = idx;
+  }
+  p.unoReady = false;
+  if (s.settings.jumpIn && s.phase === "playing"){
+    s.jump = { color: face.color, kind: face.kind, value: face.value == null ? null : face.value, byIdx: idx, until: Date.now() + 2500 };
+  }
+  var aliveCount = aliveIdxs(s).length;
+  var next = nextAlive(s, idx, 1);
+  if (p.hand.length === 0 && !wasLinkExtra){
+    var amt0 = drawAmount(effKind);
+    if (amt0 > 0 && effKind !== "hit2" && effKind !== "wildHit4") drawCards(s, next, amt0);
+    endRound(s, idx);
+    return;
+  }
+  function skipTarget(){ setTurn(s, nextAlive(s, idx, 2)); }
+  function goNext(){ setTurn(s, next); }
+  switch (effKind){
+    case "num": {
+      if (s.settings.sevenZero && face.value === 7 && opts.targetIdx !== undefined && s.players[opts.targetIdx] && s.players[opts.targetIdx].seated){
+        var t = s.players[opts.targetIdx]; var tmp = p.hand; p.hand = t.hand; t.hand = tmp;
+        gLog(s, p.name + " は " + t.name + " と手札を交換した");
+      } else if (s.settings.sevenZero && face.value === 0){
+        rotateHands(s);
+      }
+      if (face.spin && s.settings.variant === "spin"){
+        resolveSpin(s, idx);
+        if (s.phase !== "playing") return;
+        if (s.colorChoice) return;
+        if (s.wheel && s.wheel.outcome === "extraTurn" && s.wheel.byIdx === idx){ setTurn(s, idx); return; }
+      }
+      if (face.link && s.settings.variant === "party" && p.hand.some(function(c){ var f2 = gFaceOf(s, c); return f2.kind === "num" && f2.value === face.value; })){
+        s.link = { idx: idx, value: face.value == null ? -1 : face.value };
+        s.turnAt = Date.now();
+        return;
+      }
+      goNext(); return;
+    }
+    case "skip": case "wildSkip": {
+      gLog(s, s.players[next].name + " は1回休み");
+      skipTarget(); return;
+    }
+    case "wildSkip2": {
+      var t2 = nextAlive(s, next, 1);
+      gLog(s, s.players[next].name + " と " + s.players[t2].name + " は1回休み");
+      setTurn(s, nextAlive(s, idx, 3)); return;
+    }
+    case "skipAll": {
+      gLog(s, "全員スキップ！ もう一度自分の番");
+      setTurn(s, idx); return;
+    }
+    case "reverse": case "wildReverse": {
+      if (aliveCount === 2){ gLog(s, "リバース（2人ではスキップとして働く）"); setTurn(s, idx); }
+      else { s.direction = s.direction * -1; gLog(s, "進行方向が逆になった"); goNext(); }
+      return;
+    }
+    case "flip": {
+      s.side = s.side === "light" ? "dark" : "light";
+      var nf = gTopFace(s);
+      if (nf && !isWildKind(nf.kind)) s.currentColor = nf.color;
+      gLog(s, "フリップ！ 全員のカードが" + (s.side === "dark" ? "ダーク" : "ライト") + "サイドになった");
+      goNext(); return;
+    }
+    case "discardAll": {
+      var color = face.color;
+      var extras = p.hand.filter(function(c){ return gFaceOf(s, c).color === color; });
+      if (extras.length > 0){
+        p.hand = p.hand.filter(function(c){ return gFaceOf(s, c).color !== color; });
+        var topC = s.discard.pop();
+        s.discard.push.apply(s.discard, extras); s.discard.push(topC);
+        gLog(s, p.name + " は " + colorName(color) + " のカード " + extras.length + " 枚を捨てた");
+      }
+      if (p.hand.length === 0){ endRound(s, idx); return; }
+      goNext(); return;
+    }
+    case "tradeHands": case "swapHands": {
+      if (opts.targetIdx !== undefined && s.players[opts.targetIdx] && s.players[opts.targetIdx].seated && opts.targetIdx !== idx){
+        var t3 = s.players[opts.targetIdx]; var tmp3 = p.hand; p.hand = t3.hand; t3.hand = tmp3;
+        gLog(s, p.name + " は " + t3.name + " と手札を交換した");
+      }
+      goNext(); return;
+    }
+    case "targetDraw2": case "pointing": {
+      if (opts.targetIdx !== undefined && s.players[opts.targetIdx] && s.players[opts.targetIdx].seated) drawCards(s, opts.targetIdx, 2);
+      goNext(); return;
+    }
+    case "wildDare": {
+      var tt = s.players[next];
+      var pool = tt.dareList.length > 0 ? tt.dareList : DARE_POOL;
+      var text = pool[Math.floor(gRand(s) * pool.length)];
+      s.dare = { targetIdx: next, byIdx: idx, text: text };
+      s.current = next; s.turnAt = Date.now();
+      gLog(s, tt.name + " へのお題：" + text);
+      return;
+    }
+    case "wildDrawColor": case "wildRoulette": {
+      var hunt = opts.chosenColor || s.currentColor;
+      s.currentColor = hunt;
+      drawUntilColor(s, next, hunt);
+      if (s.phase !== "playing") return;
+      skipTarget(); return;
+    }
+    case "hit2": case "wildHit4": {
+      s.launcher = { targetIdx: next, pressesLeft: effKind === "hit2" ? 2 : 4, forSelf: false };
+      s.current = next; s.turnAt = Date.now();
+      gLog(s, s.players[next].name + " はランチャーを " + (effKind === "hit2" ? 2 : 4) + " 回押す");
+      return;
+    }
+    default: {
+      var amt = drawAmount(effKind);
+      if (amt > 0){
+        var stackingOn = s.settings.stacking || s.settings.variant === "nomercy";
+        if (effKind === "wild4" && !s.settings.noChallenge && s.settings.variant !== "nomercy"){
+          var hadMatch = p.hand.some(function(c){ return gFaceOf(s, c).color === colorBefore; });
+          s.challenge = { byIdx: idx, targetIdx: next, hadMatch: hadMatch };
+          s.current = next; s.turnAt = Date.now();
+          gLog(s, s.players[next].name + " はチャレンジできる");
+          return;
+        }
+        if (stackingOn && STACKABLE_KINDS.indexOf(effKind) >= 0){
+          s.pendingDraw += amt; s.pendingKind = effKind;
+          gLog(s, "ドローが累積：合計 " + s.pendingDraw + " 枚");
+          goNext(); return;
+        }
+        drawCards(s, next, amt);
+        if (s.phase !== "playing") return;
+        skipTarget(); return;
+      }
+      goNext(); return;
+    }
+  }
+}
+function startRound(s, resetScores){
+  var i, k;
+  if (resetScores){
+    s.players.forEach(function(p){ p.score = 0; });
+    s.teamScores = [0,0]; s.round = 0; s.matchWinner = -1;
+    s.matchId = rid();
+  }
+  s.round += 1;
+  var seats = 0;
+  s.players.forEach(function(p){
+    var canSeat = seats < 10 && (p.cpu || Date.now() - p.lastSeen < 120000 || p.wantsPlay);
+    p.seated = !!canSeat;
+    if (canSeat) seats++;
+    p.hand = []; p.eliminated = false; p.unoReady = false; p.dareList = [];
+  });
+  var seated = seatedIdxs(s);
+  if (seated.length < 2) throw new Error("対戦には2人以上必要です（CPUを追加できます）");
+  var variant = s.settings.variant;
+  var handSize = variant === "speed" ? 5 : s.settings.handSize;
+  var seed = ((Date.now() ^ (s.round * 2654435761)) % 2147483647) | 0;
+  var deckRes = shuffleArr(buildDeck(variant), seed);
+  s.rng = deckRes.state;
+  s.deck = deckRes.items;
+  s.discard = [];
+  s.side = "light"; s.direction = 1;
+  s.pendingDraw = 0; s.pendingKind = null; s.drawnUid = null;
+  s.challenge = null; s.dare = null; s.launcher = null; s.link = null; s.colorChoice = null;
+  s.unoVuln = -1; s.unoBanner = null; s.jump = null; s.wheel = null;
+  s.roundWinner = -1; s.roundScores = null;
+  s.dealer = seated[(s.round - 1) % seated.length];
+  for (k = 0; k < handSize; k++){
+    for (i = 0; i < seated.length; i++){
+      var c = s.deck.pop();
+      if (c) s.players[seated[i]].hand.push(c);
+    }
+  }
+  if (variant === "dare"){
+    var pool = shuffleArr(DARE_POOL, (gRand(s) * 2147483647) | 0).items;
+    seated.forEach(function(pi, kk){ s.players[pi].dareList = [pool[(kk*3) % pool.length], pool[(kk*3+1) % pool.length], pool[(kk*3+2) % pool.length]]; });
+  }
+  var guard = 0;
+  for (;;){
+    guard++;
+    var first = s.deck.pop();
+    if (!first) break;
+    s.discard.push(first);
+    var f = gFaceOf(s, first);
+    var firstPlayer = nextAlive(s, s.dealer, 1);
+    if (f.kind === "wild4" && guard < 50){
+      s.discard.pop();
+      var resh = shuffleArr(s.deck.concat([first]), (gRand(s) * 2147483647) | 0);
+      s.deck = resh.items;
+      continue;
+    }
+    if (f.kind === "flip"){
+      s.side = "dark";
+      var nf = gFaceOf(s, first);
+      s.currentColor = isWildKind(nf.kind) ? "red" : nf.color;
+      setTurn(s, firstPlayer);
+      gLog(s, "最初のカードはフリップ！ ダークサイドから開始");
+      break;
+    }
+    if (isWildKind(f.kind)){
+      s.currentColor = "red";
+      s.colorChoice = { idx: firstPlayer, reason: "first" };
+      s.current = firstPlayer; s.turnAt = Date.now();
+      gLog(s, "最初のカードは" + faceLabel(f) + "。" + s.players[firstPlayer].name + " が色を決める");
+      break;
+    }
+    s.currentColor = f.color;
+    if (f.kind === "skip"){
+      setTurn(s, nextAlive(s, s.dealer, 2));
+      gLog(s, "最初のカードはスキップ。最初のプレイヤーは飛ばされる");
+    } else if (f.kind === "reverse"){
+      s.direction = -1;
+      setTurn(s, s.dealer);
+      gLog(s, "最初のカードはリバース。ディーラーから逆方向に開始");
+    } else if (drawAmount(f.kind) > 0){
+      drawCards(s, firstPlayer, drawAmount(f.kind));
+      setTurn(s, nextAlive(s, s.dealer, 2));
+      gLog(s, "最初のカードは" + faceLabel(f) + "。最初のプレイヤーが " + drawAmount(f.kind) + " 枚引く");
+    } else {
+      setTurn(s, firstPlayer);
+    }
+    break;
+  }
+  s.phase = "playing";
+  gLog(s, "ラウンド " + s.round + " 開始（" + seated.length + " 人）");
+}
+function mostCommonColor(s, p){
+  var counts = {}, best = s.side === "dark" ? "pink" : "red", bestN = -1;
+  p.hand.forEach(function(c){ var f = gFaceOf(s, c); if (f.color !== "wild") counts[f.color] = (counts[f.color] || 0) + 1; });
+  Object.keys(counts).forEach(function(c){ if (counts[c] > bestN){ bestN = counts[c]; best = c; } });
+  return best;
+}
+function cpuTarget(s, idx){
+  var others = aliveIdxs(s).filter(function(i){ return i !== idx; });
+  if (!others.length) return undefined;
+  return others[Math.floor(gRand(s) * others.length)];
+}
+function pressLauncherInternal(s, idx){
+  var l = s.launcher;
+  if (!l || l.targetIdx !== idx) return;
+  var roll = gRand(s);
+  var burst = roll < 0.15 ? 0 : roll < 0.5 ? 1 : roll < 0.8 ? 2 : 3;
+  if (burst > 0) drawCards(s, idx, burst);
+  gLog(s, "ランチャー発射！ " + burst + " 枚出た");
+  l.pressesLeft -= 1;
+  s.turnAt = Date.now();
+  if (l.pressesLeft <= 0){
+    s.launcher = null;
+    if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+  }
+}
+function doDraw(s, idx){
+  s.unoVuln = -1;
+  if (s.pendingDraw > 0){
+    var n = s.pendingDraw;
+    s.pendingDraw = 0; s.pendingKind = null;
+    drawCards(s, idx, n);
+    if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    return;
+  }
+  if (s.settings.variant === "attack"){
+    s.launcher = { targetIdx: idx, pressesLeft: 1, forSelf: true };
+    s.turnAt = Date.now();
+    return;
+  }
+  var top = gTopFace(s);
+  if (!top) return;
+  if (s.settings.progressive){
+    var lastDrawn = null;
+    for (var guard = 0; guard < 300; guard++){
+      var drawn = drawCards(s, idx, 1);
+      lastDrawn = drawn[0] || null;
+      if (!lastDrawn) break;
+      if (matchesFace(s, gFaceOf(s, lastDrawn), top)) break;
+      if (s.deck.length === 0 && s.discard.length <= 1) break;
+    }
+    if (lastDrawn && matchesFace(s, gFaceOf(s, lastDrawn), top)){ s.drawnUid = lastDrawn.uid; s.turnAt = Date.now(); }
+    else if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    return;
+  }
+  var drawn1 = drawCards(s, idx, 1);
+  var c = drawn1[0];
+  if (c && matchesFace(s, gFaceOf(s, c), top)){ s.drawnUid = c.uid; s.turnAt = Date.now(); }
+  else if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+}
+function cpuAct(s){
+  var idx = s.current, p = s.players[idx];
+  if (!p || !p.cpu || s.phase !== "playing") return;
+  if (s.colorChoice && s.colorChoice.idx === idx){
+    s.currentColor = mostCommonColor(s, p);
+    gLog(s, p.name + " が " + colorName(s.currentColor) + " を選んだ");
+    s.colorChoice = null; s.turnAt = Date.now();
+    return;
+  }
+  if (s.challenge && s.challenge.targetIdx === idx){
+    s.challenge = null;
+    drawCards(s, idx, 4);
+    if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    return;
+  }
+  if (s.dare && s.dare.targetIdx === idx){
+    s.dare = null;
+    drawCards(s, idx, 4);
+    if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    return;
+  }
+  if (s.launcher && s.launcher.targetIdx === idx){ pressLauncherInternal(s, idx); return; }
+  if (s.link && s.link.idx === idx){ s.link = null; setTurn(s, nextAlive(s, idx, 1)); return; }
+  var playable = playableFaces(s, p);
+  if (s.pendingDraw > 0){
+    if (playable.length > 0){
+      var pick0 = playable[Math.floor(gRand(s) * playable.length)];
+      p.unoReady = p.hand.length === 2;
+      applyPlay(s, idx, pick0.card, { chosenColor: mostCommonColor(s, p) });
+    } else {
+      var n = s.pendingDraw;
+      s.pendingDraw = 0; s.pendingKind = null;
+      drawCards(s, idx, n);
+      if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    }
+    return;
+  }
+  if (s.drawnUid){
+    var card = null;
+    p.hand.forEach(function(c){ if (c.uid === s.drawnUid) card = c; });
+    var top = gTopFace(s);
+    if (card && top && matchesFace(s, gFaceOf(s, card), top)){
+      p.unoReady = p.hand.length === 2;
+      applyPlay(s, idx, card, { chosenColor: mostCommonColor(s, p), targetIdx: cpuTarget(s, idx) });
+    } else {
+      setTurn(s, nextAlive(s, idx, 1));
+    }
+    return;
+  }
+  if (playable.length === 0){ doDraw(s, idx); return; }
+  function rank(f){ return isWildKind(f.kind) ? 2 : f.kind === "num" ? 1 : 0; }
+  var sorted = playable.slice().sort(function(a, b){ return rank(a.face) - rank(b.face); });
+  var pool = sorted.filter(function(x){ return rank(x.face) === rank(sorted[0].face); });
+  var pick = pool[Math.floor(gRand(s) * pool.length)];
+  p.unoReady = p.hand.length === 2;
+  applyPlay(s, idx, pick.card, { chosenColor: mostCommonColor(s, p), targetIdx: cpuTarget(s, idx), useFlex: false });
+}
+function autoResolve(s){
+  var idx = s.current, p = s.players[idx];
+  if (!p || s.phase !== "playing") return;
+  if (s.challenge && s.challenge.targetIdx === idx){
+    s.challenge = null;
+    drawCards(s, idx, 4);
+    if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    return;
+  }
+  if (s.dare && s.dare.targetIdx === idx){
+    s.dare = null;
+    drawCards(s, idx, 4);
+    if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+    return;
+  }
+  if (s.launcher && s.launcher.targetIdx === idx){
+    var guard = 0;
+    while (s.launcher && s.phase === "playing" && guard++ < 10) pressLauncherInternal(s, idx);
+    return;
+  }
+  if (s.colorChoice && s.colorChoice.idx === idx){
+    s.currentColor = mostCommonColor(s, p);
+    s.colorChoice = null; s.turnAt = Date.now();
+    return;
+  }
+  if (s.link && s.link.idx === idx) s.link = null;
+  gLog(s, p.name + " は時間切れで自動パス");
+  doDraw(s, idx);
+}
+/* ドライバーの定期処理：CPU・切断時自動パス・スピード制限・空室解散 */
+function engineTick(s){
+  var changed = false;
+  var now = Date.now();
+  var sig = JSON.stringify([s.phase, s.current, s.turnAt, s.players.length]);
+  var humans = s.players.filter(function(p){ return !p.cpu; });
+  var roomOccupied = s.players.length > 0 || s.phase !== "lobby" || s.log.length > 0;
+  var noHumansLeft = roomOccupied && humans.length === 0;
+  var allHumansGone = humans.length > 0 && humans.every(function(p){ return now - p.lastSeen > 90000; });
+  if (noHumansLeft || allHumansGone){
+    var fresh = freshState();
+    fresh.destroyedAtMs = now;
+    Object.keys(fresh).forEach(function(k){ s[k] = fresh[k]; });
+    return true;
+  }
+  if (s.phase !== "playing") return JSON.stringify([s.phase, s.current, s.turnAt, s.players.length]) !== sig;
+  var cur = s.players[s.current];
+  if (cur && now - s.turnAt > 900){
+    if (cur.cpu){ cpuAct(s); changed = true; }
+    else {
+      var disconnected = now - cur.lastSeen > 12000;
+      var autoSec = s.settings.autoPassSec;
+      if (disconnected && autoSec > 0 && now - s.turnAt > autoSec * 1000){ autoResolve(s); changed = true; }
+      else if (s.settings.variant === "speed" && now - s.turnAt > 10000){ autoResolve(s); changed = true; }
+    }
+  }
+  return changed || JSON.stringify([s.phase, s.current, s.turnAt, s.players.length]) !== sig;
+}
+</script>
+<script>
+"use strict";
+/* ============================================================
+   公開投影・アクション適用・MQTT 同期
+   ============================================================ */
+function partnerIdxOf(s, idx){
+  if (s.settings.variant !== "teams" || idx < 0) return -1;
+  var seated = seatedIdxs(s);
+  var pos = seated.indexOf(idx);
+  if (pos < 0 || seated.length < 4) return -1;
+  return seated[(pos + 2) % seated.length];
+}
+function buildPublic(s){
+  var reveal = s.phase === "roundEnd" || s.phase === "matchEnd";
+  var revealHands = null;
+  if (reveal){
+    revealHands = {};
+    s.players.forEach(function(p){ if (p.seated) revealHands[p.id] = p.hand; });
+  }
+  return {
+    phase: s.phase,
+    settings: JSON.parse(JSON.stringify(s.settings)),
+    side: s.side, direction: s.direction, currentColor: s.currentColor,
+    current: s.current, dealer: s.dealer,
+    deckCount: s.deck.length, discardCount: s.discard.length,
+    discardPile: s.discard,
+    pendingDraw: s.pendingDraw, pendingKind: s.pendingKind, drawnUid: s.drawnUid,
+    players: s.players.map(function(p){
+      return { id: p.id, name: p.name, cpu: !!p.cpu, seated: !!p.seated, eliminated: !!p.eliminated,
+        score: p.score, handCount: p.hand.length, dareList: p.dareList || [] };
+    }),
+    challenge: s.challenge ? { byIdx: s.challenge.byIdx, targetIdx: s.challenge.targetIdx } : null,
+    dare: s.dare ? { targetIdx: s.dare.targetIdx, byIdx: s.dare.byIdx, text: s.dare.text } : null,
+    launcher: s.launcher ? { targetIdx: s.launcher.targetIdx, pressesLeft: s.launcher.pressesLeft, forSelf: !!s.launcher.forSelf } : null,
+    link: s.link ? { idx: s.link.idx, value: s.link.value } : null,
+    colorChoice: s.colorChoice ? { idx: s.colorChoice.idx, reason: s.colorChoice.reason } : null,
+    unoVuln: s.unoVuln,
+    unoBanner: s.unoBanner,
+    jump: s.jump ? { color: s.jump.color, kind: s.jump.kind, value: s.jump.value, byIdx: s.jump.byIdx, until: s.jump.until } : null,
+    wheel: s.wheel,
+    log: s.log.slice(-40),
+    round: s.round, roundWinner: s.roundWinner, roundScores: s.roundScores,
+    teamScores: s.teamScores, matchWinner: s.matchWinner, turnAt: s.turnAt,
+    matchId: s.matchId, revealHands: revealHands,
+    destroyedAtMs: s.destroyedAtMs || null
+  };
+}
+function sanitizeSettings(x){
+  if (!x || typeof x !== "object") return null;
+  var variants = ["standard","flip","nomercy","allwild","attack","spin","flex","dare","party","teams","speed"];
+  if (variants.indexOf(x.variant) < 0) return null;
+  function num(v, allowed, fb){ v = +v; return allowed.indexOf(v) >= 0 ? v : fb; }
+  return {
+    variant: x.variant,
+    stacking: !!x.stacking, stackingMix: !!x.stackingMix, sevenZero: !!x.sevenZero,
+    jumpIn: !!x.jumpIn, progressive: !!x.progressive, noChallenge: !!x.noChallenge, noCallout: !!x.noCallout,
+    targetScore: num(x.targetScore, [0,300,500,1000], 500),
+    handSize: num(x.handSize, [5,7,10], 7),
+    autoPassSec: num(x.autoPassSec, [0,15,30,60], 30)
+  };
+}
+function sanitizePhys(c){
+  if (!c || typeof c.uid !== "string") return null;
+  function face(f){
+    if (!f || typeof f.color !== "string" || typeof f.kind !== "string") return null;
+    var o = { color: f.color.slice(0,12), kind: f.kind.slice(0,20) };
+    if (typeof f.value === "number") o.value = f.value;
+    if (f.spin) o.spin = true;
+    if (f.link) o.link = true;
+    if (typeof f.flexAlt === "string") o.flexAlt = f.flexAlt.slice(0,20);
+    return o;
+  }
+  var light = face(c.light); if (!light) return null;
+  var o2 = { uid: c.uid.slice(0,12), light: light };
+  var dark = c.dark ? face(c.dark) : null;
+  if (dark) o2.dark = dark;
+  return o2;
+}
+function sanitizePublic(d){
+  if (!d || typeof d !== "object") return null;
+  if (["lobby","playing","roundEnd","matchEnd"].indexOf(d.phase) < 0) return null;
+  var settings = sanitizeSettings(d.settings); if (!settings) return null;
+  if (!Array.isArray(d.players) || !Array.isArray(d.discardPile)) return null;
+  var players = [];
+  d.players.slice(0, 24).forEach(function(p){
+    if (!p || typeof p.id !== "string") return;
+    players.push({ id: p.id.slice(0,60), name: safeName(p.name), cpu: !!p.cpu, seated: !!p.seated,
+      eliminated: !!p.eliminated, score: (+p.score) || 0, handCount: Math.max(0, (+p.handCount) || 0),
+      dareList: Array.isArray(p.dareList) ? p.dareList.slice(0,6).map(function(x){ return String(x).slice(0,80); }) : [] });
+  });
+  var discardPile = [];
+  d.discardPile.slice(0, 400).forEach(function(c){ var pc = sanitizePhys(c); if (pc) discardPile.push(pc); });
+  var log = [];
+  if (Array.isArray(d.log)) d.log.slice(-40).forEach(function(l){ if (l) log.push({ at: (+l.at) || 0, text: scrubName(String(l.text || "").slice(0,200)) }); });
+  var revealHands = null;
+  if (d.revealHands && typeof d.revealHands === "object"){
+    revealHands = {};
+    Object.keys(d.revealHands).slice(0, 24).forEach(function(pid){
+      var arr = [];
+      if (Array.isArray(d.revealHands[pid])) d.revealHands[pid].slice(0, 120).forEach(function(c){ var pc = sanitizePhys(c); if (pc) arr.push(pc); });
+      revealHands[pid.slice(0,60)] = arr;
+    });
+  }
+  function pend(x, keys){
+    if (!x || typeof x !== "object") return null;
+    var o = {};
+    keys.forEach(function(k){ o[k] = x[k]; });
+    return o;
+  }
+  return {
+    phase: d.phase, settings: settings,
+    side: d.side === "dark" ? "dark" : "light",
+    direction: d.direction === -1 ? -1 : 1,
+    currentColor: String(d.currentColor || "red").slice(0,12),
+    current: (+d.current) || 0, dealer: (+d.dealer) || 0,
+    deckCount: Math.max(0, (+d.deckCount) || 0), discardCount: Math.max(0, (+d.discardCount) || 0),
+    discardPile: discardPile,
+    pendingDraw: Math.max(0, (+d.pendingDraw) || 0),
+    pendingKind: typeof d.pendingKind === "string" ? d.pendingKind.slice(0,20) : null,
+    drawnUid: typeof d.drawnUid === "string" ? d.drawnUid.slice(0,12) : null,
+    players: players,
+    challenge: pend(d.challenge, ["byIdx","targetIdx"]),
+    dare: d.dare && typeof d.dare === "object" ? { targetIdx: (+d.dare.targetIdx) || 0, byIdx: (+d.dare.byIdx) || 0, text: String(d.dare.text || "").slice(0,120) } : null,
+    launcher: d.launcher && typeof d.launcher === "object" ? { targetIdx: (+d.launcher.targetIdx) || 0, pressesLeft: (+d.launcher.pressesLeft) || 0, forSelf: !!d.launcher.forSelf } : null,
+    link: d.link && typeof d.link === "object" ? { idx: (+d.link.idx) || 0, value: (+d.link.value) || 0 } : null,
+    colorChoice: d.colorChoice && typeof d.colorChoice === "object" ? { idx: (+d.colorChoice.idx) || 0, reason: String(d.colorChoice.reason || "").slice(0,20) } : null,
+    unoVuln: typeof d.unoVuln === "number" ? d.unoVuln : -1,
+    unoBanner: d.unoBanner && typeof d.unoBanner === "object" ? { idx: (+d.unoBanner.idx) || 0, at: (+d.unoBanner.at) || 0 } : null,
+    jump: d.jump && typeof d.jump === "object" ? { color: String(d.jump.color || "").slice(0,12), kind: String(d.jump.kind || "").slice(0,20), value: typeof d.jump.value === "number" ? d.jump.value : null, byIdx: (+d.jump.byIdx) || 0, until: (+d.jump.until) || 0 } : null,
+    wheel: d.wheel && typeof d.wheel === "object" ? { outcome: String(d.wheel.outcome || "").slice(0,20), byIdx: (+d.wheel.byIdx) || 0, at: (+d.wheel.at) || 0 } : null,
+    log: log,
+    round: (+d.round) || 0, roundWinner: typeof d.roundWinner === "number" ? d.roundWinner : -1,
+    roundScores: Array.isArray(d.roundScores) ? d.roundScores.slice(0,24).map(function(r){ return { idx: (+r.idx) || 0, gained: (+r.gained) || 0, handPoints: (+r.handPoints) || 0 }; }) : null,
+    teamScores: Array.isArray(d.teamScores) ? [(+d.teamScores[0]) || 0, (+d.teamScores[1]) || 0] : [0,0],
+    matchWinner: typeof d.matchWinner === "number" ? d.matchWinner : -1,
+    turnAt: (+d.turnAt) || 0,
+    matchId: String(d.matchId || "").slice(0,40),
+    revealHands: revealHands,
+    destroyedAtMs: typeof d.destroyedAtMs === "number" ? d.destroyedAtMs : null
+  };
+}
+
+/* ---------- アクション適用（ドライバー側・uno-2 の actions を移植） ---------- */
+function findPlayerIdx(s, id){ for (var i=0;i<s.players.length;i++) if (s.players[i].id === id) return i; return -1; }
+function applyAction(s, act){
+  var idx = findPlayerIdx(s, act.playerId);
+  function needJoin(){ return idx < 0 ? "まだ入室していません" : null; }
+  var err;
+  switch (act.kind){
+    case "enter": {
+      if (idx >= 0){
+        s.players[idx].name = safeName(act.name);
+        s.players[idx].lastSeen = Date.now();
+        if (s.phase === "playing") s.players[idx].wantsPlay = true;
+      } else {
+        s.players.push({ id: String(act.playerId).slice(0,60), name: safeName(act.name), cpu: false,
+          lastSeen: Date.now(), seated: false, wantsPlay: s.phase !== "lobby",
+          hand: [], score: 0, eliminated: false, unoReady: false, dareList: [] });
+        gLog(s, safeName(act.name) + " が入室した");
+      }
+      return null;
+    }
+    case "leave": {
+      if (idx < 0) return null;
+      if (s.phase === "lobby"){ gLog(s, s.players[idx].name + " が退室した"); s.players.splice(idx, 1); }
+      else s.players[idx].lastSeen = 0;
+      return null;
+    }
+    case "updateSettings": {
+      if ((err = needJoin())) return err;
+      if (s.phase === "playing") return "対戦中は設定を変更できません";
+      var st = sanitizeSettings(act.settings);
+      if (!st) return "設定が不正です";
+      s.settings = st;
+      gLog(s, "設定が変更された");
+      return null;
+    }
+    case "addCpu": {
+      if ((err = needJoin())) return err;
+      if (s.phase === "playing") return "対戦中はCPUを追加できません";
+      if (s.players.length >= 16) return "これ以上追加できません";
+      var n = s.players.filter(function(p){ return p.cpu; }).length + 1;
+      s.players.push({ id: "cpu-" + Date.now() + "-" + n, name: "CPU" + n, cpu: true,
+        lastSeen: Date.now(), seated: false, wantsPlay: true, hand: [], score: 0, eliminated: false, unoReady: false, dareList: [] });
+      return null;
+    }
+    case "removeCpu": {
+      if ((err = needJoin())) return err;
+      if (s.phase === "playing") return "対戦中はCPUを外せません";
+      var ci = -1;
+      s.players.forEach(function(p, i){ if (p.id === act.cpuId && p.cpu) ci = i; });
+      if (ci >= 0) s.players.splice(ci, 1);
+      return null;
+    }
+    case "startMatch": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase === "playing") return "対戦中です";
+      try { startRound(s, true); } catch (e) { return e.message || String(e); }
+      return null;
+    }
+    case "nextRound": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase !== "roundEnd") return "ラウンド終了時のみ次のラウンドへ進めます";
+      try { startRound(s, false); } catch (e) { return e.message || String(e); }
+      return null;
+    }
+    case "backToLobby": {
+      if ((err = needJoin())) return err;
+      var settings = s.settings;
+      var players = s.players.map(function(p){ return { id: p.id, name: p.name, cpu: p.cpu, lastSeen: p.lastSeen, seated: false, wantsPlay: false, hand: [], score: 0, eliminated: false, unoReady: false, dareList: [] }; });
+      var matchId = s.matchId;
+      var fresh = freshState();
+      Object.keys(fresh).forEach(function(k){ s[k] = fresh[k]; });
+      s.settings = settings; s.players = players; s.matchId = matchId;
+      gLog(s, "ロビーに戻りました");
+      return null;
+    }
+    case "destroyRoom": {
+      var fresh2 = freshState();
+      fresh2.destroyedAtMs = Date.now();
+      Object.keys(fresh2).forEach(function(k){ s[k] = fresh2[k]; });
+      return null;
+    }
+    case "playCard": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase !== "playing") return "対戦中ではありません";
+      var p = s.players[idx];
+      if (!p.seated || p.eliminated) return "観戦中はカードを出せません";
+      if (s.challenge) return "チャレンジの応答待ちです";
+      if (s.dare) return "お題の応答待ちです";
+      if (s.launcher) return "ランチャーの応答待ちです";
+      if (s.colorChoice) return "色の選択待ちです";
+      var card = null;
+      p.hand.forEach(function(c){ if (c.uid === act.uid) card = c; });
+      if (!card) return "そのカードは手札にありません";
+      var face = gFaceOf(s, card);
+      var targetIdx = act.targetId ? findPlayerIdx(s, act.targetId) : undefined;
+      if (targetIdx === -1) targetIdx = undefined;
+      if (s.link){
+        if (s.link.idx !== idx) return "リンクの解決待ちです";
+        if (!(face.kind === "num" && face.value === s.link.value)) return "リンクでは同じ数字のカードだけ出せます";
+        s.unoVuln = -1;
+        applyPlay(s, idx, card, {});
+        return null;
+      }
+      if (idx !== s.current) return "あなたの番ではありません";
+      if (s.drawnUid && s.drawnUid !== act.uid) return "引いたカードだけ出せます（出すかパスしてください）";
+      var top = gTopFace(s);
+      if (!top) return "場のカードがありません";
+      if (s.pendingDraw > 0){
+        if (!canStackOn(s, face)) return "ドロー" + s.pendingDraw + "枚が累積中：重ねられるカードか、引いてください";
+      } else if (!matchesFace(s, face, top)){
+        var flexNumOk = act.useFlex && face.flexAlt === "num" && flexCondition(s, p, face);
+        if (!flexNumOk) return "そのカードは出せません";
+      }
+      if (act.useFlex){
+        if (!face.flexAlt) return "このカードにフレックス面はありません";
+        if (!flexCondition(s, p, face)) return "フレックス条件（同じ色のカードをもう1枚持つ）を満たしていません";
+      }
+      var needsTarget = face.kind === "tradeHands" || face.kind === "swapHands" || face.kind === "targetDraw2" || face.kind === "pointing"
+        || (act.useFlex && face.flexAlt === "targetDraw2")
+        || (s.settings.sevenZero && face.kind === "num" && face.value === 7);
+      if (needsTarget && (targetIdx === undefined || targetIdx === idx)) return "対象のプレイヤーを選んでください";
+      if (isWildKind(face.kind) && !act.chosenColor) return "色を選んでください";
+      s.unoVuln = -1;
+      applyPlay(s, idx, card, { chosenColor: act.chosenColor, targetIdx: targetIdx, useFlex: act.useFlex });
+      return null;
+    }
+    case "drawCard": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase !== "playing") return "対戦中ではありません";
+      if (idx !== s.current) return "あなたの番ではありません";
+      if (s.challenge || s.dare || s.launcher || s.colorChoice || s.link) return "応答待ちの処理があります";
+      if (s.drawnUid) return "引いたカードを出すかパスしてください";
+      doDraw(s, idx);
+      return null;
+    }
+    case "passTurn": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase !== "playing") return "対戦中ではありません";
+      if (s.link && s.link.idx === idx){ s.link = null; setTurn(s, nextAlive(s, idx, 1)); }
+      else {
+        if (idx !== s.current || !s.drawnUid) return "パスできる状況ではありません";
+        setTurn(s, nextAlive(s, idx, 1));
+      }
+      return null;
+    }
+    case "pressLauncher": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (!s.launcher || s.launcher.targetIdx !== idx) return "ランチャーを押す場面ではありません";
+      pressLauncherInternal(s, idx);
+      return null;
+    }
+    case "challengeResponse": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      var ch = s.challenge;
+      if (!ch || ch.targetIdx !== idx) return "チャレンジできる場面ではありません";
+      s.challenge = null;
+      if (!act.challenge){
+        drawCards(s, idx, 4);
+        gLog(s, s.players[idx].name + " はチャレンジせず4枚引いた");
+        if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+      } else if (ch.hadMatch){
+        drawCards(s, ch.byIdx, 4);
+        gLog(s, "チャレンジ成功！ " + s.players[ch.byIdx].name + " は出せるカードを持っていたので代わりに4枚引く");
+        if (s.phase === "playing") setTurn(s, idx);
+      } else {
+        drawCards(s, idx, 6);
+        gLog(s, "チャレンジ失敗… " + s.players[ch.byIdx].name + " は正当だったので " + s.players[idx].name + " が6枚引く");
+        if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+      }
+      return null;
+    }
+    case "dareResolve": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      var d = s.dare;
+      if (!d || d.targetIdx !== idx) return "お題の応答場面ではありません";
+      s.dare = null;
+      if (act.mode === "do") gLog(s, s.players[idx].name + " はお題をやり遂げた！");
+      else { drawCards(s, idx, 4); gLog(s, s.players[idx].name + " はお題の代わりに4枚引いた"); }
+      if (s.phase === "playing") setTurn(s, nextAlive(s, idx, 1));
+      return null;
+    }
+    case "chooseColor": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      var cc = s.colorChoice;
+      if (!cc || cc.idx !== idx) return "色を選ぶ場面ではありません";
+      var valid = s.side === "dark" ? DARK_COLORS : LIGHT_COLORS;
+      if (valid.indexOf(act.color) < 0) return "その色は選べません";
+      s.currentColor = act.color;
+      gLog(s, s.players[idx].name + " が " + colorName(s.currentColor) + " を選んだ");
+      s.colorChoice = null;
+      if (cc.reason === "spin") setTurn(s, nextAlive(s, idx, 1));
+      else s.turnAt = Date.now();
+      return null;
+    }
+    case "callUno": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase === "playing" && s.players[idx].seated){
+        s.players[idx].unoReady = true;
+        if (s.unoVuln === idx) s.unoVuln = -1;
+      }
+      return null;
+    }
+    case "callout": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.settings.noCallout) return "このルームでは指摘は無効です";
+      var ti = findPlayerIdx(s, act.targetId);
+      if (ti < 0 || s.unoVuln !== ti || ti === idx) return "指摘できる相手がいません";
+      s.unoVuln = -1;
+      drawCards(s, ti, 2);
+      gLog(s, s.players[idx].name + " が " + s.players[ti].name + " の宣言忘れを指摘！ 2枚引く");
+      return null;
+    }
+    case "jumpIn": {
+      if ((err = needJoin())) return err;
+      s.players[idx].lastSeen = Date.now();
+      if (s.phase !== "playing" || !s.settings.jumpIn) return "ジャンプインは有効ではありません";
+      var j = s.jump;
+      if (!j || Date.now() > j.until) return "ジャンプインの受付時間は終わりました";
+      if (j.byIdx === idx) return "自分のカードには割り込めません";
+      if (s.pendingDraw > 0 || s.challenge || s.dare || s.launcher || s.colorChoice) return "今は割り込めません";
+      var pj = s.players[idx];
+      if (!pj.seated || pj.eliminated) return "観戦中は割り込めません";
+      var cardJ = null;
+      pj.hand.forEach(function(c){ if (c.uid === act.uid) cardJ = c; });
+      if (!cardJ) return "そのカードは手札にありません";
+      var faceJ = gFaceOf(s, cardJ);
+      if (faceJ.color !== j.color || faceJ.kind !== j.kind || (faceJ.value == null ? null : faceJ.value) !== j.value) return "完全に同じカードだけ割り込めます";
+      if (isWildKind(faceJ.kind) && !act.chosenColor) return "色を選んでください";
+      s.jump = null;
+      s.unoVuln = -1;
+      gLog(s, pj.name + " がジャンプイン！");
+      applyPlay(s, idx, cardJ, { chosenColor: act.chosenColor, targetIdx: cpuTarget(s, idx) });
+      return null;
+    }
+  }
+  return "不明な操作です";
+}
+</script>
+<script>
+"use strict";
+/* ============================================================
+   クライアント状態 + MQTT 同期（ito／あいうえバトルと同じ方式）
+   ============================================================ */
+function newUuid(){
+  try { return crypto.randomUUID(); } catch (e) { return "p-" + rid() + "-" + rid(); }
+}
+var me = {
+  id: lsGet("uno3-player-id", "") || (function(){ var id = newUuid(); lsSet("uno3-player-id", id); return id; })(),
+  joinTs: (function(){ var v = +lsGet("uno3-join-ts", "0"); if (!v){ v = Date.now(); lsSet("uno3-join-ts", String(v)); } return v; })(),
+  name: lsGet("uno3-name", "")
+};
+var entered = false, enterPending = false, pendingJoin = false;
+var destroyedNotice = false, autoLeftNotice = false;
+var presence = {};            // id -> {name, ts, joinTs}
+var P = null, PStamp = 0;     // 公開投影（全端末共通の見え方）
+var G = null;                 // 完全な状態（ドライバー端末のみ）
+var myHand = [];              // 自分の手札（phys 配列）— 自分の端末にだけ存在
+var partnerHand = null;       // チーム戦の相方の手札（本人宛て deal でのみ届く）
+var pendingDeal = null;
+var sentDeals = {};
+var handover = null;          // {reqId, reports, startedAt}
+var client = null, connected = false;
+
+function setNet(txt, cls){ var t = $("net-txt"), d = $("net-dot"); if (t) t.textContent = txt; if (d) d.className = "netdot " + cls; }
+function touchUpdated(){
+  var el = $("net-updated"); if (!el) return;
+  var d = new Date(), p = function(n){ return (n < 10 ? "0" : "") + n; };
+  el.textContent = "最終更新 " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function pub(topic, obj, retain){
+  if (!client || !connected) return;
+  try { client.publish(topic, obj === null ? "" : JSON.stringify(obj), { qos: 1, retain: !!retain }); } catch (e) {}
+}
+function freshPresenceIds(){
+  var now = Date.now(), out = [];
+  Object.keys(presence).forEach(function(id){ if (now - presence[id].ts < 20000) out.push(id); });
+  return out;
+}
+function driverId(){
+  var ids = freshPresenceIds();
+  if (!ids.length) return null;
+  ids.sort(function(a, b){
+    var pa = presence[a], pb = presence[b];
+    if (pa.joinTs !== pb.joinTs) return pa.joinTs - pb.joinTs;
+    return a < b ? -1 : 1;
+  });
+  return ids[0];
+}
+function amDriver(){ return driverId() === me.id; }
+function publishPresence(){
+  if (!me.name) return;
+  presence[me.id] = { name: me.name, ts: Date.now(), joinTs: me.joinTs };
+  pub(BASE + "/player/" + me.id, presence[me.id], true);
+}
+function myPublicIdx(){
+  if (!P) return -1;
+  for (var i = 0; i < P.players.length; i++) if (P.players[i].id === me.id) return i;
+  return -1;
+}
+function myPlayer(){ var i = myPublicIdx(); return i >= 0 ? P.players[i] : null; }
+function gameKey(){ return P ? (P.matchId + ":" + P.round) : ""; }
+
+/* ---------- ドライバー: 公開投影の配信 + 個別配布 ---------- */
+function publishState(){
+  if (!G) return;
+  PStamp = Math.max(Date.now(), PStamp + 1);
+  P = buildPublic(G);
+  pub(BASE + "/state", { state: P, stamp: PStamp, stampBy: me.id, ver: VER }, true);
+  touchUpdated();
+  sendDeals();
+  syncSelfFromG();
+  afterAdopt();
+}
+function syncSelfFromG(){
+  if (!G) return;
+  var idx = findPlayerIdx(G, me.id);
+  if (idx < 0) return;
+  myHand = G.players[idx].hand.slice();
+  var pi = partnerIdxOf(G, idx);
+  partnerHand = pi >= 0 ? G.players[pi].hand.slice() : null;
+  saveMyHand();
+}
+function sendDeals(){
+  if (!G) return;
+  G.players.forEach(function(p, idx){
+    if (p.cpu) return;
+    var pi = partnerIdxOf(G, idx);
+    var deal = { gameKey: G.matchId + ":" + G.round, hand: p.hand, partnerHand: pi >= 0 ? G.players[pi].hand : null };
+    var key = JSON.stringify(deal);
+    if (sentDeals[p.id] !== key){
+      sentDeals[p.id] = key;
+      if (p.id !== me.id) pub(BASE + "/deal/" + p.id, deal, true);
+    }
+  });
+}
+function saveMyHand(){
+  lsSet("uno3-hand", JSON.stringify({ gameKey: gameKey(), hand: myHand, partnerHand: partnerHand }));
+}
+function restoreMyHand(){
+  if (!P || P.phase !== "playing") return;
+  if (myHand.length > 0) return;
+  try {
+    var saved = JSON.parse(lsGet("uno3-hand", "null") || "null");
+    if (saved && saved.gameKey === gameKey() && Array.isArray(saved.hand)){
+      var clean = [];
+      saved.hand.forEach(function(c){ var pc = sanitizePhys(c); if (pc) clean.push(pc); });
+      myHand = clean;
+      partnerHand = Array.isArray(saved.partnerHand) ? saved.partnerHand : null;
+    }
+  } catch (e) {}
+}
+
+/* ---------- アクション送信 ---------- */
+function sendAction(kind, payload){
+  publishPresence();
+  var act = { kind: kind, playerId: me.id, name: me.name, joinTs: me.joinTs, ts: Date.now() };
+  if (payload) Object.keys(payload).forEach(function(k){ act[k] = payload[k]; });
+  if (amDriver() || (kind === "enter" && !P) || (kind === "destroyRoom" && !driverId())){
+    if (!G) G = freshState();
+    var err = applyAction(G, act);
+    if (err) showNotice(err);
+    else publishState();
+    afterLocalChange();
+    return;
+  }
+  if (handover){ showNotice("進行役の交代中です。少し待ってからもう一度試してください"); return; }
+  act.to = driverId();
+  if (!act.to){
+    if (kind === "destroyRoom" || kind === "enter"){
+      if (!G) G = freshState();
+      var err2 = applyAction(G, act);
+      if (err2) showNotice(err2);
+      else publishState();
+      afterLocalChange();
+      return;
+    }
+    showNotice("部屋の応答がありません。少し待ってからもう一度試してください");
+    return;
+  }
+  pub(BASE + "/act", act, false);
+}
+function sendError(playerId, msg){
+  if (playerId === me.id){ showNotice(msg); return; }
+  pub(BASE + "/err/" + playerId, { msg: msg }, false);
+}
+
+/* ---------- 進行役の引き継ぎ（ドライバーが落ちた時） ----------
+   捨て札は公開情報、各プレイヤーの手札は本人から新しい進行役へ
+   個別トピックでだけ報告され、山札は残りカードから再構成する。 */
+function startHandover(){
+  handover = { reqId: rid(), reports: {}, startedAt: Date.now() };
+  pub(BASE + "/handoff-req", { to: me.id, reqId: handover.reqId, gameKey: gameKey() }, false);
+}
+function finishHandover(){
+  var reports = handover.reports;
+  handover = null;
+  if (!P) return;
+  var s = freshState();
+  s.settings = JSON.parse(JSON.stringify(P.settings));
+  s.phase = P.phase; s.side = P.side; s.direction = P.direction; s.currentColor = P.currentColor;
+  s.current = P.current; s.dealer = P.dealer;
+  s.pendingDraw = P.pendingDraw; s.pendingKind = P.pendingKind; s.drawnUid = P.drawnUid;
+  s.unoVuln = -1; s.log = P.log.slice(); s.round = P.round; s.roundWinner = P.roundWinner;
+  s.roundScores = P.roundScores; s.teamScores = P.teamScores.slice(); s.matchWinner = P.matchWinner;
+  s.matchId = P.matchId; s.turnAt = Date.now();
+  s.discard = P.discardPile.slice();
+  s.players = P.players.map(function(pp){
+    return { id: pp.id, name: pp.name, cpu: pp.cpu, lastSeen: presence[pp.id] ? presence[pp.id].ts : 0,
+      seated: pp.seated, wantsPlay: false, hand: [], score: pp.score, eliminated: pp.eliminated,
+      unoReady: false, dareList: pp.dareList.slice() };
+  });
+  /* 山札プール = 全カード − 捨て札 − 報告された手札 */
+  var used = {};
+  s.discard.forEach(function(c){ used[c.uid] = 1; });
+  s.players.forEach(function(p){
+    var rep = reports[p.id];
+    if (rep && !p.cpu){
+      p.hand = rep.slice();
+      p.hand.forEach(function(c){ used[c.uid] = 1; });
+    }
+  });
+  if (me.id && reports[me.id]) { /* 自分の手札は報告済み */ }
+  var myRep = reports[me.id];
+  if (!myRep && myHand.length){
+    var mi = findPlayerIdx(s, me.id);
+    if (mi >= 0 && !s.players[mi].cpu){ s.players[mi].hand = myHand.slice(); s.players[mi].hand.forEach(function(c){ used[c.uid] = 1; }); }
+  }
+  var pool = buildDeck(s.settings.variant).filter(function(c){ return !used[c.uid]; });
+  var sh = shuffleArr(pool, (Date.now() % 2147483647) | 0);
+  s.deck = sh.items;
+  s.rng = sh.state;
+  /* 枚数が合わないプレイヤー（未報告・CPU）はプールから補充 */
+  s.players.forEach(function(p, i){
+    var want = P.players[i] ? P.players[i].handCount : 0;
+    while (p.hand.length < want && s.deck.length) p.hand.push(s.deck.pop());
+  });
+  /* 応答待ちは引き継げないので解除する */
+  s.challenge = null; s.dare = null; s.launcher = null; s.colorChoice = null;
+  gLog(s, "進行役が交代しました");
+  G = s;
+  sentDeals = {};
+  publishState();
+}
+
+/* ---------- 状態を取り込んだ後の共通処理 ---------- */
+function afterAdopt(){
+  touchUpdated();
+  if (P && P.destroyedAtMs && Date.now() - P.destroyedAtMs < 600000) destroyedNotice = true;
+  else if (P && P.players.length > 0) destroyedNotice = false;
+  if (entered && P && !myPlayer()){
+    entered = false; enterPending = false;
+    autoLeftNotice = !destroyedNotice;
+    myHand = []; partnerHand = null;
+    lsDel("uno3-hand");
+    pub(BASE + "/player/" + me.id, null, true);
+    showEntry();
+    return;
+  }
+  if (!entered && enterPending && P && myPlayer()){
+    enterPending = false; entered = true;
+    me.name = myPlayer().name;
+    publishPresence();
+  }
+  if (pendingDeal && P && pendingDeal.gameKey === gameKey()){
+    myHand = pendingDeal.hand; partnerHand = pendingDeal.partnerHand;
+    pendingDeal = null;
+    saveMyHand();
+  }
+  restoreMyHand();
+  playCues();
+  render();
+}
+function afterLocalChange(){
+  if (G && !entered && enterPending && myPlayer()){
+    enterPending = false; entered = true;
+    publishPresence();
+  }
+  if (G && !entered && !enterPending && myPlayer() && pendingJoin){
+    pendingJoin = false; entered = true;
+    publishPresence();
+  }
+  render();
+}
+
+/* ---------- MQTT 接続 ---------- */
+function connectMQTT(){
+  if (typeof mqtt === "undefined"){ setNet("接続の準備中…", "wait"); setTimeout(connectMQTT, 3000); return; }
+  var opts = { clientId: "uno3-" + me.id + "-" + rid(), clean: true, reconnectPeriod: 3000, connectTimeout: 8000 };
+  try { client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", opts); } catch (e) { fallbackMQTT(); return; }
+  var fell = false;
+  client.on("connect", function(){
+    connected = true; setNet("みんなとつながってるよ", "on");
+    client.subscribe(BASE + "/state", { qos: 1 });
+    client.subscribe(BASE + "/player/+", { qos: 1 });
+    client.subscribe(BASE + "/act", { qos: 1 });
+    client.subscribe(BASE + "/err/" + me.id, { qos: 1 });
+    client.subscribe(BASE + "/deal/" + me.id, { qos: 1 });
+    client.subscribe(BASE + "/handoff/" + me.id, { qos: 1 });
+    client.subscribe(BASE + "/handoff-req", { qos: 1 });
+    if (entered) publishPresence();
+    if (entered && G && myPlayer() && amDriver()) publishState();
+    render();
+  });
+  client.on("error", function(){ if (!connected && !fell){ fell = true; fallbackMQTT(); } });
+  client.on("close", function(){ if (connected){ connected = false; setNet("再接続中…", "wait"); } });
+  client.on("message", onMessage);
+}
+function fallbackMQTT(){
+  try { if (client) client.end(true); } catch (e) {}
+  var opts = { clientId: "uno3-" + me.id + "-" + rid(), clean: true, reconnectPeriod: 3000, connectTimeout: 8000 };
+  client = mqtt.connect("wss://test.mosquitto.org:8081/mqtt", opts);
+  client.on("connect", function(){
+    connected = true; setNet("みんなとつながってるよ（予備回線）", "on");
+    client.subscribe(BASE + "/state", { qos: 1 });
+    client.subscribe(BASE + "/player/+", { qos: 1 });
+    client.subscribe(BASE + "/act", { qos: 1 });
+    client.subscribe(BASE + "/err/" + me.id, { qos: 1 });
+    client.subscribe(BASE + "/deal/" + me.id, { qos: 1 });
+    client.subscribe(BASE + "/handoff/" + me.id, { qos: 1 });
+    client.subscribe(BASE + "/handoff-req", { qos: 1 });
+    if (entered) publishPresence();
+    render();
+  });
+  client.on("close", function(){ if (connected){ connected = false; setNet("再接続中…", "wait"); } });
+  client.on("message", onMessage);
+}
+function onMessage(topic, payload){
+  var txt = payload.toString(); if (!txt) return;
+  var data; try { data = JSON.parse(txt); } catch (e) { return; }
+  if (topic === BASE + "/state"){
+    if (!data || typeof data.stamp !== "number") return;
+    updateWarn(data);
+    var cs = data.stamp;
+    if (cs > Date.now() + 60000) cs = Date.now();
+    if (cs && PStamp){
+      if (cs < PStamp) return;
+      if (cs === PStamp && P) return;
+    }
+    var clean = sanitizePublic(data.state); if (!clean) return;
+    /* フィールド単位で取り込む（欠けたフィールドは手元の値を残す） */
+    var merged = P ? JSON.parse(JSON.stringify(P)) : {};
+    Object.keys(clean).forEach(function(k){ merged[k] = clean[k]; });
+    P = merged;
+    PStamp = cs || data.stamp;
+    if (amDriver() && G && data.stampBy !== me.id){
+      /* 自分が進行役なのに他人の配信が新しい場合は引き継ぎ直す */
+      G = null; sentDeals = {};
+    }
+    afterAdopt();
+    return;
+  }
+  if (topic.indexOf(BASE + "/player/") === 0){
+    if (!data || typeof data.ts !== "number") return;
+    var pid = topic.slice((BASE + "/player/").length);
+    var old = presence[pid];
+    if (old && data.ts < old.ts) return;
+    presence[pid] = { name: safeName(data.name), ts: data.ts, joinTs: typeof data.joinTs === "number" ? data.joinTs : data.ts };
+    render();
+    return;
+  }
+  if (topic === BASE + "/act"){
+    if (!data || data.to !== me.id || !amDriver()) return;
+    if (data.playerId){
+      var ap = presence[data.playerId];
+      presence[data.playerId] = { name: safeName(data.name || (ap ? ap.name : "")), ts: Math.max(ap ? ap.ts : 0, typeof data.ts === "number" ? data.ts : Date.now()), joinTs: typeof data.joinTs === "number" ? data.joinTs : (ap ? ap.joinTs : Date.now()) };
+    }
+    if (!G){ sendError(data.playerId, "進行役の準備中です。少し待ってからもう一度試してください"); return; }
+    var err = applyAction(G, data);
+    if (err) sendError(data.playerId, err);
+    else publishState();
+    afterLocalChange();
+    return;
+  }
+  if (topic === BASE + "/err/" + me.id){
+    if (data && data.msg) showNotice(String(data.msg).slice(0, 200));
+    return;
+  }
+  if (topic === BASE + "/deal/" + me.id){
+    if (data && Array.isArray(data.hand)){
+      var hand = [];
+      data.hand.forEach(function(c){ var pc = sanitizePhys(c); if (pc) hand.push(pc); });
+      var ph = null;
+      if (Array.isArray(data.partnerHand)){
+        ph = [];
+        data.partnerHand.forEach(function(c){ var pc2 = sanitizePhys(c); if (pc2) ph.push(pc2); });
+      }
+      var deal = { gameKey: String(data.gameKey || ""), hand: hand, partnerHand: ph };
+      if (P && deal.gameKey === gameKey()){
+        myHand = hand; partnerHand = ph;
+        saveMyHand();
+        render();
+      } else {
+        pendingDeal = deal;
+      }
+    }
+    return;
+  }
+  if (topic === BASE + "/handoff-req"){
+    if (!data || data.to === me.id) return;
+    if (!entered) return;
+    /* 自分の手札を新しい進行役へだけ報告する */
+    pub(BASE + "/handoff/" + data.to, { playerId: me.id, reqId: data.reqId, hand: myHand }, false);
+    return;
+  }
+  if (topic === BASE + "/handoff/" + me.id){
+    if (handover && data && data.reqId === handover.reqId && typeof data.playerId === "string" && Array.isArray(data.hand)){
+      var hh = [];
+      data.hand.forEach(function(c){ var pc3 = sanitizePhys(c); if (pc3) hh.push(pc3); });
+      handover.reports[data.playerId] = hh;
+    }
+    return;
+  }
+}
+function updateWarn(data){
+  var el = $("warn-banner"); if (!el) return;
+  if (typeof data.ver === "number" && data.ver !== VER){
+    el.textContent = "⚠️ 違うバージョンの UNO を開いている人が混ざっているみたい。全員このページを開き直してから遊んでね";
+    el.classList.remove("hidden");
+  } else el.classList.add("hidden");
+}
+
+/* ---------- ドライバーの定期処理 ---------- */
+setInterval(function(){
+  if (!connected) return;
+  if (entered) publishPresence();
+}, 4000);
+setInterval(function(){
+  if (!connected || !P) return;
+  if (!amDriver()){
+    if (G){ G = null; sentDeals = {}; }
+    if (handover) handover = null;
+    return;
+  }
+  /* 自分が進行役 */
+  if (!G){
+    if (P.phase !== "playing"){
+      /* ロビー等は公開投影から完全な状態を復元できる */
+      var s = freshState();
+      s.settings = JSON.parse(JSON.stringify(P.settings));
+      s.phase = P.phase; s.round = P.round; s.matchId = P.matchId;
+      s.teamScores = P.teamScores.slice(); s.log = P.log.slice();
+      s.players = P.players.map(function(pp){
+        return { id: pp.id, name: pp.name, cpu: pp.cpu, lastSeen: presence[pp.id] ? presence[pp.id].ts : 0,
+          seated: pp.seated, wantsPlay: false, hand: [], score: pp.score, eliminated: pp.eliminated, unoReady: false, dareList: pp.dareList.slice() };
+      });
+      s.destroyedAtMs = P.destroyedAtMs;
+      G = s;
+      publishState();
+    } else if (!handover){
+      startHandover();
+    }
+    return;
+  }
+  if (handover){
+    if (Date.now() - handover.startedAt > 2500) finishHandover();
+    return;
+  }
+  /* presence を lastSeen に反映 */
+  G.players.forEach(function(p){
+    if (p.cpu) { p.lastSeen = Date.now(); return; }
+    var pr = presence[p.id];
+    if (pr) p.lastSeen = Math.max(p.lastSeen, pr.ts);
+  });
+  if (engineTick(G)) publishState();
+}, 1000);
+</script>
+<script>
+"use strict";
+/* ============================================================
+   画面描画（uno-2 の UI をそのまま再現）
+   ============================================================ */
+var currentScreen = "";       // "entry" | "lobby" | "game"
+var entryInfo = "", entryNotice = "";
+var sortOn = true;
+var soundOn = lsGet("uno3-sound", "1") === "1";
+var soundVol = Number(lsGet("uno3-volume", "0.5"));
+var colorAssist = lsGet("uno3-assist", "0") === "1";
+var showLog = false;
+var pendingPlay = null;       // {uid, color, targetId, useFlex, jump}
+var galleryTab = "standard", galleryOpen = false;
+var toastTimer = null;
+
+Snd.setPrefs(soundOn, isNaN(soundVol) ? 0.5 : soundVol);
+
+function showNotice(msg){
+  var t = $("toast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.add("hidden"); }, 4200);
+}
+function footerHTML(){
+  return '<footer class="footer">テレみゲームアリーナ｜https://teremivt.github.io/　・　' + BUILD_STAMP + '</footer>';
+}
+/* ----- クライアント側の見え方ヘルパー ----- */
+function faceOfPhys(card){
+  if (!card) return null;
+  var f = (P && P.settings.variant === "flip" && P.side === "dark" && card.dark) ? card.dark : card.light;
+  return { uid: card.uid, color: f.color, kind: f.kind, value: f.value == null ? null : f.value,
+    spin: !!f.spin, link: !!f.link, flex: !!f.flexAlt, flexAlt: f.flexAlt || null };
+}
+function topPhys(){ return P && P.discardPile.length ? P.discardPile[P.discardPile.length - 1] : null; }
+function topFaceView(){ var t = topPhys(); return t ? faceOfPhys(t) : null; }
+function faceMatchesC(f, top, currentColor){
+  if (isWildFace(f)) return true;
+  if (f.color === currentColor) return true;
+  if (f.kind === "num" && top.kind === "num" && f.value === top.value) return true;
+  if (f.kind !== "num" && f.kind === top.kind) return true;
+  return false;
+}
+var STACKABLE_C = { draw2:1, wild4:1, draw4:1, wild6:1, wild10:1 };
+function canStackC(f){
+  if (!P || P.pendingDraw <= 0 || !P.pendingKind) return false;
+  if (!STACKABLE_C[f.kind] || !STACKABLE_C[P.pendingKind]) return false;
+  if (P.settings.variant === "nomercy") return true;
+  if (f.kind === P.pendingKind) return true;
+  return P.settings.stackingMix;
+}
+function flexOkC(f){
+  var n = 0;
+  myHand.forEach(function(c){ if (faceOfPhys(c).color === f.color) n++; });
+  return n >= 2;
+}
+function needsTargetForC(f, useFlex){
+  if (useFlex && f.flexAlt === "targetDraw2") return true;
+  if (f.kind === "tradeHands" || f.kind === "swapHands" || f.kind === "targetDraw2" || f.kind === "pointing") return true;
+  if (P && P.settings.sevenZero && f.kind === "num" && f.value === 7) return true;
+  return false;
+}
+var COLOR_ORDER = ["red","yellow","green","blue","pink","teal","purple","orange","wild"];
+function sortHandClient(hand){
+  return hand.slice().sort(function(a, b){
+    var fa = faceOfPhys(a), fb = faceOfPhys(b);
+    var ca = COLOR_ORDER.indexOf(fa.color) - COLOR_ORDER.indexOf(fb.color);
+    if (ca !== 0) return ca;
+    if (fa.kind === "num" && fb.kind === "num") return (fa.value || 0) - (fb.value || 0);
+    if (fa.kind === "num") return -1;
+    if (fb.kind === "num") return 1;
+    return fa.kind < fb.kind ? -1 : 1;
+  });
+}
+function isConnected(p){
+  if (p.cpu) return true;
+  var pr = presence[p.id];
+  return !!pr && Date.now() - pr.ts < 12000;
+}
+
+/* ----- 効果音キュー（状態遷移から） ----- */
+var prevCue = null;
+function playCues(){
+  if (!P) return;
+  var top = topPhys();
+  var cur = {
+    topUid: top ? top.uid : "", myCount: myHand.length, phase: P.phase,
+    side: P.side, unoAt: P.unoBanner ? P.unoBanner.at : 0, wheelAt: P.wheel ? P.wheel.at : 0
+  };
+  var p = prevCue;
+  if (p){
+    if (cur.topUid && cur.topUid !== p.topUid && P.phase === "playing") Snd.play("play");
+    if (cur.myCount > p.myCount && P.phase === "playing") Snd.play("draw");
+    if (cur.unoAt !== p.unoAt && cur.unoAt > 0) Snd.play("uno");
+    if (cur.wheelAt !== p.wheelAt && cur.wheelAt > 0) Snd.play("spin");
+    if (cur.side !== p.side && P.phase === "playing") Snd.play("flip");
+    if (cur.phase === "roundEnd" && p.phase === "playing") Snd.play("fanfare");
+    if (cur.phase === "matchEnd" && p.phase !== "matchEnd") Snd.play("matchEnd");
+  }
+  prevCue = cur;
+  var myIdx = myPublicIdx();
+  var myTurn = P.phase === "playing" && myIdx === P.current && myIdx >= 0;
+  document.title = myTurn ? "【あなたの番です】UNO" : "UNO";
+}
+
+/* ============================================================
+   入室画面
+   ============================================================ */
+function showEntry(){
+  currentScreen = "entry";
+  entered = false;
+  var fanFaces = [
+    { color:"red", kind:"num", value:7 }, { color:"yellow", kind:"num", value:3 },
+    { color:"green", kind:"skip", value:null }, { color:"blue", kind:"num", value:9 },
+    { color:"wild", kind:"wild4", value:null }
+  ];
+  var fan = fanFaces.map(function(f, i){
+    var off = i - (fanFaces.length - 1) / 2;
+    return '<div style="margin-left:' + (i === 0 ? 0 : -34) + 'px;transform:rotate(' + (off * 9) + 'deg) translateY(' + (Math.abs(off) * 7) + 'px);transform-origin:50% 118%;z-index:' + i + '">' + cardHTML(f, 104, {}) + '</div>';
+  }).join("");
+  var html = '<div class="entry-wrap"><div class="entry-stage">'
+    + '<div class="entry-left"><div class="fan">' + fan + '</div>'
+    + '<div style="position:absolute;right:12%;top:16%;transform:rotate(14deg)">' + cardBackHTML(84) + '</div>'
+    + '<p class="caption">ルームは1つだけ。開いた全員が同じ卓に集まります。</p></div>'
+    + '<div class="entry-form">'
+    + '<div style="display:flex;justify-content:center;margin-bottom:16px" class="sm-hide-back">' + cardBackHTML(64) + '</div>'
+    + '<label for="uno-name" style="display:block;font-size:14px;font-weight:700;margin-bottom:4px">名前</label>'
+    + '<input id="uno-name" class="name-input text-input" placeholder="例：てれみ" value="' + esc(me.name) + '" maxlength="20" />'
+    + '<p id="entry-notice" role="alert" style="font-size:14px;margin:8px 0 0;color:#e23636">' + esc(entryNotice) + '</p>'
+    + '<button type="button" id="btn-join" class="btn btn-red btn-big" style="margin-top:16px">入室する</button>'
+    + '<p style="text-align:center;font-size:12px;margin:16px 0 0;color:var(--dim)">最大10人まで対戦、11人目からは観戦になります</p>'
+    + '<button type="button" id="btn-destroy-entry" class="btn btn-danger" style="width:100%;margin-top:20px;padding:10px;font-size:14px">部屋を壊す</button>'
+    + '<p style="text-align:center;font-size:11px;margin:6px 0 0;color:var(--dim)">部屋の中身（参加者・対戦・設定）を全部消して初期化します</p>'
+    + '<p id="entry-info" style="font-size:14px;margin:8px 0 0;text-align:center;font-weight:700;color:#2E9E4F">' + esc(entryInfo) + '</p>'
+    + (destroyedNotice ? '<p style="font-size:13px;margin:8px 0 0;text-align:center;font-weight:700;color:#b45309">部屋が解散されました</p>' : '')
+    + (autoLeftNotice ? '<p style="font-size:13px;margin:8px 0 0;text-align:center;font-weight:700;color:#b45309">部屋から退出しました</p>' : '')
+    + '</div></div>' + footerHTML() + '</div>';
+  $("screen").innerHTML = html;
+  $("btn-join").addEventListener("click", function(){
+    var v = $("uno-name").value.trim();
+    if (!v){ entryNotice = "名前を入力してください"; var n = $("entry-notice"); if (n) n.textContent = entryNotice; return; }
+    entryNotice = ""; entryInfo = ""; autoLeftNotice = false; destroyedNotice = false;
+    me.name = safeName(v);
+    lsSet("uno3-name", me.name);
+    enterPending = true; pendingJoin = true;
+    publishPresence();
+    sendAction("enter", {});
+    setTimeout(function(){
+      if (enterPending && !entered) sendAction("enter", {});
+    }, 6000);
+  });
+  $("uno-name").addEventListener("keydown", function(e){ if (e.key === "Enter") $("btn-join").click(); });
+  $("btn-destroy-entry").addEventListener("click", function(){
+    entryInfo = "部屋を解散しました";
+    var el = $("entry-info"); if (el) el.textContent = entryInfo;
+    sendAction("destroyRoom", {});
+  });
+}
+
+/* ============================================================
+   ロビー
+   ============================================================ */
+function renderLobby(){
+  currentScreen = "lobby";
+  var view = P, s = view.settings;
+  var humans = view.players.filter(function(p){ return !p.cpu; });
+  var canStart = view.players.length >= 2;
+  var chips = view.players.map(function(p){
+    var conn = isConnected(p);
+    return '<span class="chip"><span class="dot" style="background:' + (conn ? "#2E9E4F" : "#9ca3af") + '"></span>' + esc(p.name)
+      + (p.cpu ? '<button type="button" data-remove-cpu="' + esc(p.id) + '" aria-label="' + esc(p.name) + 'を外す" style="margin-left:4px;font-size:12px;padding:0 4px;border:none;background:none;color:#e23636;min-height:24px">外す</button>' : '')
+      + (p.id === me.id ? '<span style="font-size:12px;color:var(--dim)">（あなた）</span>' : '')
+      + '</span>';
+  }).join("");
+  var variants = VARIANTS.map(function(v){
+    return '<button type="button" class="variant-btn' + (s.variant === v.id ? " sel" : "") + '" data-variant="' + v.id + '" aria-pressed="' + (s.variant === v.id) + '"><span class="vname">' + esc(v.name) + '</span><span class="vdesc">' + esc(v.desc) + '</span></button>';
+  }).join("");
+  function toggleRow(label, key, note){
+    return '<label class="toggle-row"><span style="font-size:14px">' + label + (note ? '<span class="note">' + note + '</span>' : '') + '</span>'
+      + '<input type="checkbox" data-toggle="' + key + '"' + (s[key] ? " checked" : "") + ' /></label>';
+  }
+  var html = '<div class="lobby-wrap"><main class="lobby-main">'
+    + '<section style="padding-top:16px" class="col-start"><h2 style="font-size:16px;font-weight:900;margin:0 0 8px">参加者（' + view.players.length + '人）</h2>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px">' + (chips || '<span style="font-size:14px;color:var(--dim)">まだ誰もいません</span>') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">'
+    + '<button type="button" class="btn" id="btn-addcpu">CPUを追加</button>'
+    + '<button type="button" class="btn" id="btn-gallery">カードギャラリー</button>'
+    + '<button type="button" class="btn" id="btn-leave-lobby">退室</button>'
+    + '<button type="button" class="btn btn-danger" id="btn-destroy-lobby">部屋を壊す</button>'
+    + '</div></section>'
+    + '<section class="panel-card panel-settings"><h2 style="font-size:16px;font-weight:900;margin:0 0 8px">バリアント</h2>'
+    + '<div class="variant-grid">' + variants + '</div>'
+    + '<h2 style="font-size:16px;font-weight:900;margin:20px 0 4px">ハウスルール</h2><div class="divide">'
+    + toggleRow("スタッキング（ドローの重ね掛け）", "stacking", "ドロー2やワイルド・ドロー4を重ねて回避できる")
+    + (s.stacking ? toggleRow("スタッキング混在可", "stackingMix", "ドロー2とワイルド・ドロー4を互いに重ねられる") : "")
+    + toggleRow("7-0ルール", "sevenZero", "7で手札交換、0で全員の手札が回る")
+    + toggleRow("ジャンプイン", "jumpIn", "全く同じカードなら手番以外でも割り込める（2秒間）")
+    + toggleRow("プログレッシブ", "progressive", "出せるカードが出るまで引き続ける")
+    + toggleRow("チャレンジ無効化", "noChallenge", "ワイルド・ドロー4は常に対象が4枚引く")
+    + toggleRow("ウノ宣言の指摘なし", "noCallout", "宣言忘れの指摘とペナルティをしない")
+    + '</div>'
+    + '<div class="sel-grid">'
+    + '<label style="display:block"><span style="font-size:12px;font-weight:700">目標点数</span><select class="sel" id="sel-target">'
+    + [300,500,1000,0].map(function(v){ return '<option value="' + v + '"' + (s.targetScore === v ? " selected" : "") + '>' + (v === 0 ? "1ラウンドのみ" : v + "点") + '</option>'; }).join("") + '</select></label>'
+    + '<label style="display:block"><span style="font-size:12px;font-weight:700">配布枚数</span><select class="sel" id="sel-hand"' + (s.variant === "speed" ? " disabled" : "") + '>'
+    + [5,7,10].map(function(v){ return '<option value="' + v + '"' + ((s.variant === "speed" ? 5 : s.handSize) === v ? " selected" : "") + '>' + v + '枚</option>'; }).join("") + '</select></label>'
+    + '<label style="display:block"><span style="font-size:12px;font-weight:700">切断時の自動パス</span><select class="sel" id="sel-auto">'
+    + [15,30,60,0].map(function(v){ return '<option value="' + v + '"' + (s.autoPassSec === v ? " selected" : "") + '>' + (v === 0 ? "なし" : v + "秒") + '</option>'; }).join("") + '</select></label>'
+    + '</div>'
+    + '<p style="font-size:12px;margin:8px 0 0;color:var(--dim)">設定はルーム全員に共有され、対戦中は変更できません。</p></section>'
+    + '<section class="panel-card col-start"><h2 style="font-size:16px;font-weight:900;margin:0 0 8px">この端末の設定</h2>'
+    + '<label class="toggle-row"><span style="font-size:14px">効果音</span><input type="checkbox" id="pref-sound"' + (soundOn ? " checked" : "") + ' /></label>'
+    + '<label style="display:flex;align-items:center;justify-content:space-between;padding:6px 0"><span style="font-size:14px">音量</span><input type="range" id="pref-vol" min="0" max="1" step="0.05" value="' + soundVol + '" style="width:160px" /></label>'
+    + '<label class="toggle-row"><span style="font-size:14px">色補助モード（色ごとに違うマークを表示）</span><input type="checkbox" id="pref-assist"' + (colorAssist ? " checked" : "") + ' /></label>'
+    + '</section>'
+    + '<button type="button" class="btn btn-red btn-big col-start" id="btn-start"' + (canStart ? "" : " disabled") + '>ゲーム開始</button>'
+    + (canStart ? "" : '<p class="col-start" style="text-align:center;font-size:14px;margin:8px 0 0;color:var(--dim)">2人以上で開始できます（CPUを追加できます）</p>')
+    + '<div style="grid-column:1 / -1">' + footerHTML() + '</div>'
+    + '</main></div>';
+  $("screen").innerHTML = html;
+  /* wiring */
+  function upd(patch){
+    var ns = JSON.parse(JSON.stringify(s));
+    Object.keys(patch).forEach(function(k){ ns[k] = patch[k]; });
+    sendAction("updateSettings", { settings: ns });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-variant]"), function(b){
+    b.addEventListener("click", function(){ upd({ variant: b.getAttribute("data-variant") }); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-toggle]"), function(t){
+    t.addEventListener("change", function(){ var patch = {}; patch[t.getAttribute("data-toggle")] = t.checked; upd(patch); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-remove-cpu]"), function(b){
+    b.addEventListener("click", function(){ sendAction("removeCpu", { cpuId: b.getAttribute("data-remove-cpu") }); });
+  });
+  $("sel-target").addEventListener("change", function(){ upd({ targetScore: Number(this.value) }); });
+  $("sel-hand").addEventListener("change", function(){ upd({ handSize: Number(this.value) }); });
+  $("sel-auto").addEventListener("change", function(){ upd({ autoPassSec: Number(this.value) }); });
+  $("btn-addcpu").addEventListener("click", function(){ sendAction("addCpu", {}); });
+  $("btn-gallery").addEventListener("click", function(){ galleryOpen = true; renderGallery(); });
+  $("btn-leave-lobby").addEventListener("click", leaveRoom);
+  $("btn-destroy-lobby").addEventListener("click", function(){
+    sendAction("destroyRoom", {});
+    entered = false; enterPending = false;
+    pub(BASE + "/player/" + me.id, null, true);
+    entryInfo = "部屋を解散しました";
+    showEntry();
+  });
+  $("btn-start").addEventListener("click", function(){ sendAction("startMatch", {}); });
+  $("pref-sound").addEventListener("change", function(){ soundOn = this.checked; Snd.setPrefs(soundOn, soundVol); lsSet("uno3-sound", soundOn ? "1" : "0"); });
+  $("pref-vol").addEventListener("input", function(){ soundVol = Number(this.value); Snd.setPrefs(soundOn, soundVol); lsSet("uno3-volume", String(soundVol)); });
+  $("pref-assist").addEventListener("change", function(){ colorAssist = this.checked; lsSet("uno3-assist", colorAssist ? "1" : "0"); });
+}
+function leaveRoom(){
+  sendAction("leave", {});
+  entered = false; enterPending = false;
+  myHand = []; partnerHand = null;
+  pub(BASE + "/player/" + me.id, null, true);
+  showEntry();
+}
+
+/* ============================================================
+   カードギャラリー（端末内でデッキを生成して表示）
+   ============================================================ */
+function galleryFaces(variant){
+  var deck = buildDeck(variant);
+  var seen = {}, out = [];
+  deck.forEach(function(c){
+    [c.light, c.dark].forEach(function(f){
+      if (!f) return;
+      var key = f.color + "-" + f.kind + "-" + (f.value == null ? "" : f.value) + "-" + (f.flexAlt || "") + "-" + (f.spin ? 1 : 0) + "-" + (f.link ? 1 : 0);
+      if (seen[key]) return;
+      seen[key] = 1;
+      out.push({ color: f.color, kind: f.kind, value: f.value == null ? null : f.value, spin: !!f.spin, link: !!f.link, flex: !!f.flexAlt, flexAlt: f.flexAlt || null });
+    });
+  });
+  return out;
+}
+function renderGallery(){
+  var root = $("gallery-root");
+  if (!galleryOpen){ root.innerHTML = ""; return; }
+  var faces = galleryFaces(galleryTab);
+  var tabs = ["standard","flip","nomercy","allwild","attack","spin","flex","dare","party"].map(function(v){
+    return '<button type="button" class="gtab' + (galleryTab === v ? " sel" : "") + '" data-gtab="' + v + '">' + esc(variantName(v)) + '（' + galleryFaces(v).length + '種）</button>';
+  }).join("");
+  var cards = faces.map(function(f){
+    var dark = DARK_COLORS.indexOf(f.color) >= 0;
+    return '<div style="display:flex;flex-direction:column;align-items:center;gap:4px">' + cardHTML(f, 54, { dark: dark, colorAssist: colorAssist })
+      + '<span style="font-size:10px;color:var(--dim)">' + esc(f.color + "-" + f.kind + (f.value !== null ? "-" + f.value : "")) + '</span></div>';
+  }).join("");
+  root.innerHTML = '<div class="gallery-wrap"><div class="gallery-inner">'
+    + '<div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:18px;font-weight:900;margin:0">カードギャラリー</h2><span style="flex:1"></span>'
+    + '<button type="button" class="btn" id="btn-gallery-close">閉じる</button></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">' + tabs + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">' + cards + '</div>'
+    + footerHTML() + '</div></div>';
+  Array.prototype.forEach.call(root.querySelectorAll("[data-gtab]"), function(b){
+    b.addEventListener("click", function(){ galleryTab = b.getAttribute("data-gtab"); renderGallery(); });
+  });
+  $("btn-gallery-close").addEventListener("click", function(){ galleryOpen = false; renderGallery(); });
+}
+</script>
+<script>
+"use strict";
+/* ============================================================
+   対戦画面（16:9 卓レイアウト + カードアニメーション）
+   ============================================================ */
+var SEAT_POS = {
+  1: [[50,2]],
+  2: [[25,2],[75,2]],
+  3: [[13,5],[50,1],[87,5]],
+  4: [[7,10],[30,1],[70,1],[93,10]],
+  5: [[6,14],[14,2],[50,1],[86,2],[94,14]],
+  6: [[5,18],[9,3],[36,1],[64,1],[91,3],[95,18]],
+  7: [[5,20],[7,4],[29,1],[50,1],[71,1],[93,4],[95,20]],
+  8: [[4,22],[6,5],[24,1],[42,1],[60,1],[78,1],[94,5],[96,22]],
+  9: [[4,24],[5,6],[20,1],[36,1],[52,1],[68,1],[84,2],[95,7],[96,24]]
+};
+var flies = [], flyIdSeq = 0, dragState = null, dragActive = false;
+var prevSnap = null, shellKey = "";
+
+function stageGeom(){
+  var w = window.innerWidth, h = window.innerHeight;
+  var stageW = Math.min(w, Math.max(280, (h - 92) * 16 / 9));
+  stageW = Math.min(stageW, w);
+  return { w: stageW, h: stageW * 9 / 16, winW: w, winH: h };
+}
+function centerOfEl(el){
+  var box = $("stage-box");
+  if (!box || !el) return null;
+  var br = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { x: r.left - br.left + r.width / 2, y: r.top - br.top + r.height / 2 };
+}
+function spawnFly(f){
+  flyIdSeq += 1;
+  f.id = flyIdSeq;
+  flies.push(f);
+  if (flies.length > 15) flies = flies.slice(-15);
+  drawFly(f);
+  if (f.park) setTimeout(function(){ removeFly(f.id); }, 3000);
+}
+function drawFly(f){
+  var layer = $("fly-layer");
+  if (!layer) return;
+  var el = document.createElement("div");
+  el.className = "fly";
+  el.id = "fly-" + f.id;
+  el.style.left = f.from.x + "px";
+  el.style.top = f.from.y + "px";
+  el.innerHTML = f.face ? cardHTML(f.face, f.w, { dark: P && P.side === "dark" }) : cardBackHTML(f.w);
+  layer.appendChild(el);
+  var dx = f.to.x - f.from.x, dy = f.to.y - f.from.y;
+  var anim = el.animate([
+    { transform: "translate(-50%,-50%) rotate(-9deg) scale(0.94)", opacity: 1 },
+    { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) rotate(-3deg) scale(1)", opacity: 1 }
+  ], { duration: 400, delay: f.delay || 0, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" });
+  if (!f.park){
+    var done = function(){ removeFly(f.id); };
+    anim.onfinish = done;
+    setTimeout(done, 400 + (f.delay || 0) + 250);
+  }
+}
+function removeFly(id){
+  flies = flies.filter(function(x){ return x.id !== id; });
+  var el = $("fly-" + id);
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+function spawnOwnPlay(phys){
+  var g = stageGeom(), u = g.w / 1280;
+  var centerCardW = Math.max(40, Math.round(96 * u));
+  var from = centerOfEl(document.querySelector('[data-hand-uid="' + phys.uid + '"]')) || centerOfEl($("my-area"));
+  var to = centerOfEl($("discard-el"));
+  if (!from || !to) return;
+  spawnFly({ face: faceOfPhys(phys), from: from, to: to, w: centerCardW, delay: 0, park: true, uid: phys.uid });
+}
+function processTransitions(){
+  if (!P) return;
+  var top = topPhys();
+  var snap = {
+    topUid: top ? top.uid : "",
+    counts: P.players.map(function(p){ return p.handCount; }),
+    phase: P.phase, current: P.current
+  };
+  var pv = prevSnap;
+  prevSnap = snap;
+  if (!pv || P.phase !== "playing" || pv.phase !== "playing") return;
+  var g = stageGeom(), u = g.w / 1280;
+  var centerCardW = Math.max(40, Math.round(96 * u));
+  var discardC = centerOfEl($("discard-el"));
+  var deckC = centerOfEl($("deck-el"));
+  var myIdx = myPublicIdx();
+  if (top){
+    flies.filter(function(x){ return x.park && x.uid === top.uid; }).forEach(function(x){ removeFly(x.id); });
+  }
+  if (top && pv.topUid && top.uid !== pv.topUid && discardC){
+    var actor = pv.current;
+    P.players.forEach(function(p, i){ if (p.handCount < (pv.counts[i] || 0)) actor = i; });
+    if (actor !== myIdx){
+      var from = centerOfEl(document.querySelector('[data-seat="' + actor + '"]')) || deckC;
+      if (from) spawnFly({ face: faceOfPhys(top), from: from, to: discardC, w: centerCardW, delay: 0, park: false });
+    }
+  }
+  if (deckC){
+    P.players.forEach(function(p, i){
+      var inc = p.handCount - (pv.counts[i] || 0);
+      if (inc > 0){
+        var to = i === myIdx ? centerOfEl($("my-area")) : centerOfEl(document.querySelector('[data-seat="' + i + '"]'));
+        if (to){
+          var n = Math.min(inc, 3);
+          for (var k = 0; k < n; k++) spawnFly({ face: null, from: deckC, to: to, w: Math.round(centerCardW * 0.8), delay: k * 110, park: false });
+        }
+      }
+    });
+  }
+}
+function backFanHTML(count, w){
+  var n = Math.min(count, 15);
+  if (n === 0) return "";
+  var inner = "";
+  for (var i = 0; i < n; i++){
+    var off = i - (n - 1) / 2;
+    inner += '<div style="margin-left:' + (i === 0 ? 0 : -w * 0.58) + 'px;transform:rotate(' + (off * 6.5) + 'deg) translateY(' + (Math.abs(off) * w * 0.045) + 'px);transform-origin:50% 115%;z-index:' + i + '">' + cardBackHTML(w) + '</div>';
+  }
+  return '<div class="backfan" style="height:' + (w * 1.62) + 'px;min-width:' + (w + (n - 1) * w * 0.42) + 'px">' + inner + '</div>';
+}
+function buildGameShell(){
+  var g = stageGeom();
+  shellKey = g.w + "x" + g.h;
+  var html = '<div class="game-wrap"><div class="stage-holder">'
+    + (g.winH > g.winW ? '<p class="portrait-note">横画面にすると大きく遊べます</p>' : '')
+    + '<div id="stage-box" style="position:relative;width:' + g.w + 'px;height:' + g.h + 'px">'
+    + '<div id="stage-content" style="position:absolute;inset:0"></div>'
+    + '<div id="fly-layer" style="position:absolute;inset:0;z-index:40;pointer-events:none;overflow:hidden"></div>'
+    + '</div></div>' + footerHTML() + '</div>';
+  $("screen").innerHTML = html;
+  currentScreen = "game";
+  flies = [];
+  updateGame();
+}
+function renderGame(){
+  var g = stageGeom();
+  if (currentScreen !== "game" || shellKey !== g.w + "x" + g.h) buildGameShell();
+  else updateGame();
+}
+function updateGame(){
+  var content = $("stage-content");
+  if (!content || !P) return;
+  var view = P;
+  var g = stageGeom(), u = g.w / 1280;
+  var myIdx = myPublicIdx();
+  var me = myIdx >= 0 ? view.players[myIdx] : null;
+  var myTurn = view.phase === "playing" && myIdx === view.current && !!me && me.seated;
+  var blocked = !!(view.challenge || view.dare || view.launcher || view.colorChoice);
+  var handPhys = sortOn ? sortHandClient(myHand) : myHand.slice();
+  var handFaces = handPhys.map(function(c){ return faceOfPhys(c); });
+  var top = topFaceView();
+  var myDrawnUid = (myIdx === view.current) ? view.drawnUid : null;
+  var now = Date.now();
+
+  /* 出せるカード判定（uno-2 と同じ） */
+  var playable = {};
+  var jumpSet = {};
+  if (view.phase === "playing" && me && me.seated && !me.eliminated){
+    if (view.link){
+      if (view.link.idx === myIdx) handFaces.forEach(function(c){ if (c.kind === "num" && c.value === view.link.value) playable[c.uid] = 1; });
+    } else if (myTurn && !blocked){
+      handFaces.forEach(function(c){
+        if (myDrawnUid){
+          if (c.uid === myDrawnUid && top && faceMatchesC(c, top, view.currentColor)) playable[c.uid] = 1;
+          return;
+        }
+        if (view.pendingDraw > 0){ if (canStackC(c)) playable[c.uid] = 1; }
+        else if (top && faceMatchesC(c, top, view.currentColor)) playable[c.uid] = 1;
+        else if (top && c.flex && c.flexAlt === "num" && flexOkC(c)) playable[c.uid] = 1;
+      });
+    }
+    if (view.jump && now < view.jump.until && view.jump.byIdx !== myIdx){
+      handFaces.forEach(function(c){
+        if (c.color === view.jump.color && c.kind === view.jump.kind && c.value === view.jump.value) jumpSet[c.uid] = 1;
+      });
+    }
+  }
+
+  /* 席順（自分から時計回り） */
+  var seatedOrder = [];
+  if (myIdx >= 0){
+    for (var k = 1; k < view.players.length; k++){
+      var ii = (myIdx + k) % view.players.length;
+      if (view.players[ii].seated) seatedOrder.push(ii);
+    }
+  } else {
+    view.players.forEach(function(p, i){ if (p.seated) seatedOrder.push(i); });
+  }
+  var posSet = SEAT_POS[Math.min(9, Math.max(1, seatedOrder.length))] || SEAT_POS[1];
+  var centerCardW = Math.max(40, Math.round(96 * u));
+  var handCardW = handPhys.length <= 7 ? Math.round(92 * u) : handPhys.length <= 10 ? Math.round(82 * u) : handPhys.length <= 14 ? Math.round(70 * u) : handPhys.length <= 20 ? Math.round(58 * u) : Math.round(48 * u);
+  var fanStep = handPhys.length > 1 ? Math.min(7, 56 / handPhys.length) : 0;
+  var miniBackW = Math.max(13, Math.round(24 * u));
+  var colorChoices = view.side === "dark" ? DARK_COLORS : LIGHT_COLORS;
+  /* 相方（チーム戦） */
+  var partnerPubIdx = -1;
+  if (view.settings.variant === "teams" && myIdx >= 0){
+    var seatedPub = [];
+    view.players.forEach(function(p, i){ if (p.seated) seatedPub.push(i); });
+    var pos = seatedPub.indexOf(myIdx);
+    if (pos >= 0 && seatedPub.length >= 4) partnerPubIdx = seatedPub[(pos + 2) % seatedPub.length];
+  }
+  function timerFor(p, idx){
+    if (idx !== view.current || view.phase !== "playing") return 0;
+    var elapsed = (now - view.turnAt) / 1000;
+    if (view.settings.variant === "speed") return Math.max(0, 1 - elapsed / 10);
+    if (!isConnected(p) && view.settings.autoPassSec > 0) return Math.max(0, 1 - elapsed / view.settings.autoPassSec);
+    return 0;
+  }
+
+  var html = '<div class="stage" style="width:100%;height:100%;border-radius:' + Math.round(14 * u) + 'px">';
+  /* top bar */
+  html += '<div class="stage-topbar"><span style="font-weight:900;color:#fff;font-size:' + Math.max(12, 17 * u) + 'px;text-shadow:0 1px 4px rgba(0,0,0,.6)">' + esc(variantName(view.settings.variant)) + '</span>'
+    + '<span style="color:#d1fae5;font-size:' + Math.max(10, 13 * u) + 'px">ラウンド ' + view.round + '</span>'
+    + (view.settings.variant === "flip" ? '<span style="font-weight:900;border-radius:999px;padding:2px 8px;font-size:' + Math.max(10, 12 * u) + 'px;background:' + (view.side === "dark" ? "#7D3C98" : "#E8C832") + ';color:' + (view.side === "dark" ? "#fff" : "#5b4a00") + '">' + (view.side === "dark" ? "ダークサイド" : "ライトサイド") + '</span>' : '')
+    + '<span style="flex:1"></span>'
+    + '<button type="button" class="tbtn" id="btn-sound" style="font-size:' + Math.max(10, 13 * u) + 'px">' + (soundOn ? "音ON" : "音OFF") + '</button>'
+    + '<button type="button" class="tbtn" id="btn-log" style="font-size:' + Math.max(10, 13 * u) + 'px">ログ</button>'
+    + '<button type="button" class="tbtn" id="btn-leave-game" style="font-size:' + Math.max(10, 13 * u) + 'px">退室</button></div>';
+  /* seats */
+  seatedOrder.forEach(function(pi, kk){
+    var p = view.players[pi];
+    var posXY = posSet[kk] || [50, 2];
+    var timer = timerFor(p, pi);
+    var isCur = view.current === pi && view.phase === "playing";
+    var avatarBg = p.eliminated ? "#6b7280" : "hsl(" + ((pi * 67) % 360) + " 65% 42%)";
+    html += '<div class="seat" data-seat="' + pi + '" style="left:' + posXY[0] + '%;top:' + (posXY[1] + 4) + '%;width:' + Math.max(96, 190 * u) + 'px">'
+      + '<div style="display:flex;align-items:center;gap:6px">'
+      + '<div class="avatar" style="width:' + Math.max(30, 46 * u) + 'px;height:' + Math.max(30, 46 * u) + 'px;font-size:' + Math.max(13, 19 * u) + 'px;background:' + avatarBg + ';box-shadow:' + (isCur ? "0 0 0 3px #FFC93C, 0 0 18px #FFC93C" : "0 0 0 2px rgba(255,255,255,.5)") + '">'
+      + esc(p.name.slice(0, 1))
+      + (timer > 0 ? '<span style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(255,60,60,.55) ' + ((1 - timer) * 360) + 'deg, transparent 0deg)"></span>' : '')
+      + (view.dealer === pi ? '<span class="dealer-badge" style="font-size:' + Math.max(8, 10 * u) + 'px">D</span>' : '')
+      + '</div>'
+      + '<div style="line-height:1.25"><div style="font-weight:700;color:#fff;font-size:' + Math.max(10, 13.5 * u) + 'px;text-shadow:0 1px 3px rgba(0,0,0,.8)">' + esc(p.name)
+      + (pi === partnerPubIdx ? '<span style="margin-left:4px;border-radius:4px;background:#0284c7;padding:0 4px;font-size:' + Math.max(8, 10 * u) + 'px">相方</span>' : '')
+      + '</div><div style="color:#d1fae5;font-size:' + Math.max(9, 11.5 * u) + 'px">' + p.score + '点' + (p.handCount === 1 && !p.eliminated ? " ・ UNO!" : "") + (p.eliminated ? " ・ 脱落" : "") + (!isConnected(p) && !p.cpu ? " ・ 切断中" : "") + '</div></div>'
+      + '</div>'
+      + '<div style="margin-top:2px">' + backFanHTML(p.handCount, miniBackW) + '</div>'
+      + '<div style="font-weight:900;color:#fff;margin-top:-4px;font-size:' + Math.max(10, 13 * u) + 'px;text-shadow:0 1px 3px rgba(0,0,0,.85)">' + p.handCount + ' 枚</div>';
+    /* 相方の手札 / ラウンド終了時の全見せ */
+    var reveal = null;
+    if (pi === partnerPubIdx && partnerHand) reveal = partnerHand;
+    else if (view.revealHands && view.revealHands[p.id]) reveal = view.revealHands[p.id];
+    if (reveal){
+      html += '<div style="display:flex;margin-top:2px;justify-content:center;max-width:' + (200 * u) + 'px;overflow:hidden">'
+        + reveal.slice(0, 12).map(function(c){
+          return '<span style="margin-left:-8px">' + cardHTML(faceOfPhys(c), Math.max(16, 24 * u), { dark: view.side === "dark" }) + '</span>';
+        }).join("") + '</div>';
+    }
+    html += '</div>';
+  });
+  /* center */
+  html += '<div class="center-area"><div style="display:flex;align-items:flex-start;gap:' + Math.max(14, 30 * u) + 'px">'
+    + '<button type="button" id="deck-el" aria-label="山札から引く" style="position:relative;background:none;border:none;padding:0">' + cardBackHTML(centerCardW)
+    + '<span style="position:absolute;bottom:-8px;right:-8px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-weight:900;padding:2px 6px;font-size:' + Math.max(9, 12 * u) + 'px">' + view.deckCount + '</span></button>'
+    + '<div id="discard-el" style="position:relative;transform:rotate(-4deg)">'
+    + (top ? cardHTML(top, centerCardW, { dark: view.side === "dark", colorAssist: colorAssist }) : '<div style="width:' + centerCardW + 'px;height:' + (centerCardW * 1.55) + 'px"></div>')
+    + (view.pendingDraw > 0 ? '<span style="position:absolute;top:-12px;right:-20px;border-radius:999px;padding:2px 8px;font-weight:900;color:#fff;white-space:nowrap;font-size:' + Math.max(9, 12 * u) + 'px;background:#e23636">+' + view.pendingDraw + ' 累積中</span>' : '')
+    + '</div></div>'
+    + '<div class="color-chip"><span style="display:inline-block;border-radius:4px;width:' + Math.max(12, 17 * u) + 'px;height:' + Math.max(12, 17 * u) + 'px;background:' + (COLOR_HEX[view.currentColor] || "#888") + ';border:1.5px solid #fff"></span>'
+    + '<span style="font-weight:900;color:#fff;font-size:' + Math.max(10, 13 * u) + 'px">' + esc(COLOR_LABEL[view.currentColor] || "") + '</span>'
+    + '<span class="spin-arrow' + (view.direction === 1 ? "" : " rev") + '" style="font-size:' + Math.max(12, 17 * u) + 'px">⟳</span>'
+    + '<span style="color:#d1fae5;font-size:' + Math.max(9, 12 * u) + 'px">捨て札 ' + view.discardCount + ' 枚</span></div>'
+    + (myTurn && !blocked ? '<div class="turn-banner uno-pop" style="font-size:' + Math.max(11, 15 * u) + 'px">あなたの番です</div>' : '')
+    + (view.phase === "playing" && view.current >= 0 && !myTurn && view.players[view.current] ? '<div style="margin-top:8px;font-weight:700;color:#ecfdf5;font-size:' + Math.max(10, 13 * u) + 'px;text-shadow:0 1px 3px rgba(0,0,0,.7)">' + esc(view.players[view.current].name) + ' の番…</div>' : '')
+    + '</div>';
+  /* UNO banner / wheel */
+  if (view.unoBanner && now - view.unoBanner.at < 4000 && view.players[view.unoBanner.idx]){
+    html += '<div class="uno-banner"><div class="uno-pop" style="text-align:center"><div class="big" style="font-size:' + Math.max(40, 84 * u) + 'px">UNO!</div>'
+      + '<div style="color:#fff;font-weight:900;font-size:' + Math.max(12, 17 * u) + 'px;text-shadow:0 2px 6px rgba(0,0,0,.8)">' + esc(view.players[view.unoBanner.idx].name) + '</div></div></div>';
+  }
+  if (view.wheel && now - view.wheel.at < 5000){
+    html += '<div class="wheel-pop"><div style="font-size:' + Math.max(16, 26 * u) + 'px">🌀</div><div style="font-weight:900;color:#fff;font-size:' + Math.max(11, 15 * u) + 'px">' + esc(WHEEL_LABEL[view.wheel.outcome] || view.wheel.outcome) + '</div></div>';
+  }
+  /* pending panels */
+  function colorGridHTML(sel){
+    return '<div class="color-grid">' + colorChoices.map(function(c){
+      return '<button type="button" class="color-btn" data-color-pick="' + c + '" aria-label="' + esc(COLOR_LABEL[c]) + 'を選ぶ" style="background:' + COLOR_HEX[c] + ';color:' + (c === "yellow" ? "#5b4a00" : "#fff") + (sel === c ? ";box-shadow:0 0 0 3px #111, 0 0 0 5px #fff" : "") + '">' + esc(COLOR_LABEL[c]) + '</button>';
+    }).join("") + '</div>';
+  }
+  if (view.challenge){
+    var chMine = view.challenge.targetIdx === myIdx;
+    html += '<div class="pending-wrap"><div class="pending-card"><div style="font-weight:900;text-align:center;margin-bottom:8px">'
+      + (chMine ? "ワイルド・ドロー4を出された！" : esc((view.players[view.challenge.targetIdx] || {}).name || "") + " がチャレンジするか考え中…") + '</div>'
+      + (chMine ? '<div style="display:flex;gap:8px"><button type="button" class="act-btn" id="btn-challenge-yes" style="flex:1;background:#1256A0;padding:12px">チャレンジする</button>'
+        + '<button type="button" class="act-btn" id="btn-challenge-no" style="flex:1;background:#6b7280;padding:12px">4枚引く</button></div>'
+        + '<p style="font-size:11px;margin:8px 0 0;color:var(--dim)">相手が場の色に合うカードを持っていたら相手が4枚、持っていなければ自分が6枚引きます</p>' : '')
+      + '</div></div>';
+  }
+  if (view.dare){
+    var dMine = view.dare.targetIdx === myIdx;
+    html += '<div class="pending-wrap"><div class="pending-card"><div style="font-weight:900;text-align:center;margin-bottom:8px">'
+      + (dMine ? "お題が出た！" : esc((view.players[view.dare.targetIdx] || {}).name || "") + " へのお題") + '</div>'
+      + '<p style="font-weight:900;text-align:center;padding:4px 0;margin:0">「' + esc(view.dare.text) + '」</p>'
+      + (dMine ? '<div style="display:flex;gap:8px;margin-top:4px"><button type="button" class="act-btn" id="btn-dare-do" style="flex:1;background:#2E9E4F;padding:12px">やった！</button>'
+        + '<button type="button" class="act-btn" id="btn-dare-draw" style="flex:1;background:#6b7280;padding:12px">代わりに4枚引く</button></div>' : '')
+      + '</div></div>';
+  }
+  if (view.launcher){
+    var lMine = view.launcher.targetIdx === myIdx;
+    html += '<div class="pending-wrap"><div class="pending-card"><div style="font-weight:900;text-align:center;margin-bottom:8px">'
+      + (lMine ? "ランチャーを押そう！" : esc((view.players[view.launcher.targetIdx] || {}).name || "") + " がランチャーを押す") + '</div>'
+      + (lMine ? '<button type="button" class="act-btn" id="btn-launcher" style="width:100%;background:#e23636;padding:16px;font-size:18px">ランチャーを押す（残り ' + view.launcher.pressesLeft + ' 回）</button>' : '')
+      + '</div></div>';
+  }
+  if (view.colorChoice){
+    var ccMine = view.colorChoice.idx === myIdx;
+    html += '<div class="pending-wrap"><div class="pending-card"><div style="font-weight:900;text-align:center;margin-bottom:8px">'
+      + (ccMine ? "色を選んでください" : esc((view.players[view.colorChoice.idx] || {}).name || "") + " が色を選んでいます…") + '</div>'
+      + (ccMine ? colorGridHTML(null) : '') + '</div></div>';
+  }
+  /* play modal */
+  var pendingCard = null;
+  if (pendingPlay) handPhys.forEach(function(c){ if (c.uid === pendingPlay.uid) pendingCard = c; });
+  if (pendingPlay && !pendingCard) pendingPlay = null;
+  if (pendingPlay && pendingCard){
+    var pf = faceOfPhys(pendingCard);
+    var flexOk = flexOkC(pf);
+    var needTarget = needsTargetForC(pf, pendingPlay.useFlex);
+    html += '<div class="play-modal-wrap"><div class="play-modal" style="max-width:' + Math.max(340, 560 * u) + 'px">'
+      + '<div style="display:flex;align-items:center;gap:12px">' + cardHTML(pf, 46, { dark: view.side === "dark", colorAssist: colorAssist })
+      + '<div style="font-weight:900">' + (pendingPlay.jump ? "ジャンプインで出す" : "このカードを出す") + '</div><span style="flex:1"></span>'
+      + '<button type="button" class="btn" id="btn-modal-close" aria-label="閉じる" style="padding:6px 10px">✕</button></div>';
+    if (pf.flex && !pendingPlay.jump){
+      html += '<div style="display:flex;gap:8px;margin-top:12px">'
+        + '<button type="button" class="btn" id="btn-flex-off" style="flex:1;font-weight:900;' + (!pendingPlay.useFlex ? "background:#1256A0;color:#fff;border-color:#1256A0" : "") + '">通常の効果</button>'
+        + '<button type="button" class="btn" id="btn-flex-on" style="flex:1;font-weight:900;' + (pendingPlay.useFlex ? "background:#7D3C98;color:#fff;border-color:#7D3C98" : "") + '"' + (flexOk ? "" : " disabled") + '>フレックス効果</button></div>'
+        + (flexOk ? "" : '<p style="font-size:11px;margin:4px 0 0;color:var(--dim)">フレックス条件：同じ色のカードをもう1枚持っていること</p>');
+    }
+    if (isWildFace(pf)){
+      html += '<p style="font-size:12px;font-weight:700;margin:12px 0 6px">色を選ぶ</p>' + colorGridHTML(pendingPlay.color);
+    }
+    if (needTarget){
+      html += '<p style="font-size:12px;font-weight:700;margin:12px 0 6px">対象を選ぶ</p><div style="display:flex;flex-wrap:wrap;gap:6px">'
+        + view.players.map(function(p, i){
+          if (!p.seated || p.eliminated || i === myIdx) return "";
+          return '<button type="button" class="target-chip' + (pendingPlay.targetId === p.id ? " sel" : "") + '" data-target="' + esc(p.id) + '">' + esc(p.name) + '（' + p.handCount + '枚）</button>';
+        }).join("") + '</div>';
+    }
+    var canPlay = (!isWildFace(pf) || pendingPlay.color) && (!needTarget || pendingPlay.targetId);
+    html += '<button type="button" class="btn btn-red" id="btn-modal-play" style="width:100%;margin-top:16px;padding:14px;font-size:18px"' + (canPlay ? "" : " disabled") + '>出す</button>'
+      + '</div></div>';
+  }
+  /* end overlay */
+  if (view.phase === "roundEnd" || view.phase === "matchEnd"){
+    var isMatch = view.phase === "matchEnd";
+    var gained = {};
+    (view.roundScores || []).forEach(function(r){ gained[r.idx] = r; });
+    var rows = view.players.map(function(p, i){ return { p: p, i: i }; })
+      .filter(function(r){ return r.p.seated; })
+      .sort(function(a, b){ return b.p.score - a.p.score; });
+    html += '<div class="end-overlay"><div class="end-card"><h2 style="font-size:20px;font-weight:900;text-align:center;margin:0">'
+      + (isMatch ? "マッチ終了！ 勝者は " + esc((view.players[view.matchWinner] || {}).name || "") : "ラウンド " + view.round + " 終了") + '</h2>'
+      + (!isMatch && view.roundWinner >= 0 ? '<p style="text-align:center;font-size:14px;margin:4px 0 0;color:var(--dim)">' + esc((view.players[view.roundWinner] || {}).name || "") + ' の上がり</p>' : '')
+      + '<table><thead><tr style="color:var(--dim)"><th style="text-align:left">順位</th><th style="text-align:left">名前</th><th style="text-align:right">残り点数</th><th style="text-align:right">獲得</th><th style="text-align:right">累計</th></tr></thead><tbody>'
+      + rows.map(function(r, kk){
+        return '<tr style="' + (r.p.id === me.id ? "font-weight:900" : "") + '"><td>' + (kk + 1) + '</td><td>' + esc(r.p.name) + (r.p.id === me.id ? "（あなた）" : "") + '</td>'
+          + '<td style="text-align:right">' + ((gained[r.i] || {}).handPoints || 0) + '</td>'
+          + '<td style="text-align:right">' + ((gained[r.i] || {}).gained || 0) + '</td>'
+          + '<td style="text-align:right">' + (view.settings.variant === "teams" ? view.teamScores[r.i % 2] : r.p.score) + '</td></tr>';
+      }).join("")
+      + '</tbody></table><div style="display:flex;gap:8px;margin-top:20px">'
+      + (isMatch
+        ? '<button type="button" class="btn btn-red" id="btn-again" style="flex:1;padding:14px">もう1マッチ</button>'
+        : '<button type="button" class="btn btn-red" id="btn-nextround" style="flex:1;padding:14px">次のラウンドへ</button>')
+      + '<button type="button" class="btn" id="btn-tolobby" style="flex:1;padding:14px">ロビーに戻る</button>'
+      + '</div></div></div>';
+  }
+  /* log panel */
+  if (showLog){
+    html += '<div class="logpanel" style="width:' + Math.max(230, 330 * u) + 'px"><div style="display:flex;align-items:center;justify-content:space-between"><span style="font-weight:900;font-size:14px">対戦ログ</span>'
+      + '<button type="button" id="btn-log-close" aria-label="ログを閉じる" style="background:none;border:none;color:#e5e7eb;font-weight:700;padding:4px 8px">✕</button></div><ul>'
+      + view.log.slice().reverse().map(function(l){ return '<li>' + esc(l.text) + '</li>'; }).join("")
+      + '</ul>'
+      + (view.settings.variant === "dare" ? '<div style="font-weight:900;font-size:14px;margin-top:16px">お題リスト</div>' + view.players.filter(function(p){ return p.dareList.length > 0; }).map(function(p){
+        return '<div style="font-size:12px;margin-top:6px"><span style="font-weight:700">' + esc(p.name) + '</span><ul style="list-style:disc;margin-left:16px;display:block">' + p.dareList.map(function(d){ return '<li style="border:none">' + esc(d) + '</li>'; }).join("") + '</ul></div>';
+      }).join("") : '')
+      + '<div style="font-weight:900;font-size:14px;margin-top:16px">接続状況</div>'
+      + view.players.map(function(p){
+        return '<div style="font-size:12px;margin-top:4px;display:flex;align-items:center;gap:6px"><span class="dot" style="background:' + (isConnected(p) ? "#2E9E4F" : "#9ca3af") + '"></span>' + esc(p.name) + (p.seated ? "" : "（観戦）") + (p.cpu ? "（CPU）" : "") + '</div>';
+      }).join("")
+      + '</div>';
+  }
+  /* my info */
+  html += '<div class="my-info" style="left:' + Math.max(8, 14 * u) + 'px;bottom:' + Math.max(6, 10 * u) + 'px;max-width:34%">'
+    + '<div style="font-weight:700;color:#ecfdf5;font-size:' + Math.max(10, 13.5 * u) + 'px;text-shadow:0 1px 3px rgba(0,0,0,.8)">'
+    + (me ? esc(me.name) + '（' + myHand.length + ' 枚・' + me.score + ' 点）' : "観戦中")
+    + (me && !me.seated && view.phase === "playing" ? " ・観戦中（次のラウンドから参加）" : '')
+    + '</div>'
+    + '<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#ecfdf5;cursor:pointer;margin-top:2px;font-size:' + Math.max(10, 12.5 * u) + 'px"><input type="checkbox" id="chk-sort"' + (sortOn ? " checked" : "") + ' style="width:' + Math.max(13, 16 * u) + 'px;height:' + Math.max(13, 16 * u) + 'px" />手札を整列</label></div>';
+  /* action buttons */
+  html += '<div class="action-col" style="right:' + Math.max(8, 14 * u) + 'px;bottom:' + Math.max(6, 10 * u) + 'px">';
+  if (view.phase === "playing" && view.unoVuln >= 0 && view.unoVuln !== myIdx && view.players[view.unoVuln]){
+    html += '<button type="button" class="act-btn uno-pop" id="btn-callout" style="font-size:' + Math.max(11, 14 * u) + 'px;background:#b45309">' + esc(view.players[view.unoVuln].name) + ' の宣言忘れを指摘！</button>';
+  }
+  if (view.phase === "playing" && me && me.seated && myHand.length === 2){
+    html += '<button type="button" class="act-btn" id="btn-uno" style="font-size:' + Math.max(12, 16 * u) + 'px;font-style:italic;background:#e23636;box-shadow:0 0 12px rgba(226,54,54,.6)">UNO! と宣言</button>';
+  }
+  if (view.link && view.link.idx === myIdx){
+    html += '<button type="button" class="act-btn" id="btn-linkpass" style="font-size:' + Math.max(11, 14 * u) + 'px;background:#1256A0">リンクをパス</button>';
+  }
+  if (myTurn && !blocked && !view.link){
+    if (myDrawnUid){
+      html += '<button type="button" class="act-btn" id="btn-pass" style="font-size:' + Math.max(11, 14 * u) + 'px;background:#6b7280">パス（引いたカードを出さない）</button>';
+    } else {
+      html += '<button type="button" class="act-btn" id="btn-draw" style="font-size:' + Math.max(11, 14 * u) + 'px;background:#1256A0">'
+        + (view.pendingDraw > 0 ? view.pendingDraw + " 枚引く"
+          : view.settings.variant === "attack" ? "ランチャーを押す"
+          : view.settings.progressive ? "出るまで引く" : "山札から1枚引く")
+        + '</button>';
+    }
+  }
+  html += '</div>';
+  /* my hand fan */
+  html += '<div class="myhand-wrap" id="my-area" style="bottom:' + Math.max(2, 4 * u) + 'px;height:' + (handCardW * 1.78) + 'px"><div class="myhand">'
+    + handPhys.map(function(c, i){
+      var f = handFaces[i];
+      var isPlayable = !!playable[c.uid], isJump = !!jumpSet[c.uid], isDrawn = myDrawnUid === c.uid;
+      var off = i - (handPhys.length - 1) / 2;
+      var lift = (isPlayable || isDrawn) ? -handCardW * 0.13 : 0;
+      return '<div data-hand-uid="' + c.uid + '" style="margin-left:' + (i === 0 ? 0 : -handCardW * 0.34) + 'px;z-index:' + ((isPlayable || isDrawn) ? 6 : i + 1) + ';transform:rotate(' + (off * fanStep) + 'deg) translateY(' + (Math.abs(off) * handCardW * 0.028 + lift) + 'px);transform-origin:50% 118%">'
+        + cardHTML(f, handCardW, { dark: view.side === "dark", colorAssist: colorAssist, playable: isPlayable, jumpable: isJump, selected: isDrawn, clickable: true,
+            dimmed: view.phase === "playing" && myTurn && !blocked && !isPlayable && !isJump && !view.link })
+        + '</div>';
+    }).join("")
+    + (handPhys.length === 0 && view.phase === "playing" ? '<p style="font-weight:700;color:#ecfdf5;font-size:' + Math.max(11, 14 * u) + 'px">手札はありません</p>' : '')
+    + '</div></div>';
+  html += '</div>'; /* .stage */
+  content.innerHTML = html;
+  wireGame({ playable: playable, jumpSet: jumpSet, myTurn: myTurn, blocked: blocked, handPhys: handPhys });
+  processTransitions();
+}
+function wireGame(ctx){
+  var view = P;
+  function on(id, fn){ var el = $(id); if (el) el.addEventListener("click", fn); }
+  on("btn-sound", function(){ soundOn = !soundOn; Snd.setPrefs(soundOn, soundVol); lsSet("uno3-sound", soundOn ? "1" : "0"); updateGame(); });
+  on("btn-log", function(){ showLog = !showLog; updateGame(); });
+  on("btn-log-close", function(){ showLog = false; updateGame(); });
+  on("btn-leave-game", leaveRoom);
+  on("deck-el", function(){
+    var myIdx = myPublicIdx();
+    if (view.phase === "playing" && myIdx === view.current && !view.challenge && !view.dare && !view.launcher && !view.colorChoice && !view.link && !(myIdx === view.current && view.drawnUid)) sendAction("drawCard", {});
+  });
+  on("btn-draw", function(){ sendAction("drawCard", {}); });
+  on("btn-pass", function(){ sendAction("passTurn", {}); });
+  on("btn-linkpass", function(){ sendAction("passTurn", {}); });
+  on("btn-uno", function(){ Snd.play("uno"); sendAction("callUno", {}); });
+  on("btn-callout", function(){ var t = view.players[view.unoVuln]; if (t) sendAction("callout", { targetId: t.id }); });
+  on("btn-challenge-yes", function(){ sendAction("challengeResponse", { challenge: true }); });
+  on("btn-challenge-no", function(){ sendAction("challengeResponse", { challenge: false }); });
+  on("btn-dare-do", function(){ sendAction("dareResolve", { mode: "do" }); });
+  on("btn-dare-draw", function(){ sendAction("dareResolve", { mode: "draw" }); });
+  on("btn-launcher", function(){ Snd.play("launch"); sendAction("pressLauncher", {}); });
+  on("btn-nextround", function(){ sendAction("nextRound", {}); });
+  on("btn-again", function(){ sendAction("startMatch", {}); });
+  on("btn-tolobby", function(){ sendAction("backToLobby", {}); });
+  var chk = $("chk-sort");
+  if (chk) chk.addEventListener("change", function(){ sortOn = this.checked; updateGame(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-color-pick]"), function(b){
+    b.addEventListener("click", function(){
+      var c = b.getAttribute("data-color-pick");
+      if (pendingPlay){ pendingPlay.color = c; updateGame(); }
+      else if (view.colorChoice) sendAction("chooseColor", { color: c });
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-target]"), function(b){
+    b.addEventListener("click", function(){ if (pendingPlay){ pendingPlay.targetId = b.getAttribute("data-target"); updateGame(); } });
+  });
+  on("btn-modal-close", function(){ pendingPlay = null; updateGame(); });
+  on("btn-flex-off", function(){ if (pendingPlay){ pendingPlay.useFlex = false; pendingPlay.targetId = undefined; updateGame(); } });
+  on("btn-flex-on", function(){ if (pendingPlay){ pendingPlay.useFlex = true; pendingPlay.targetId = undefined; updateGame(); } });
+  on("btn-modal-play", function(){ if (pendingPlay) doPlay(pendingPlay); });
+  /* hand cards: tap to play, drag to the discard pile to play */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hand-uid]"), function(el){
+    var uid = el.getAttribute("data-hand-uid");
+    el.addEventListener("pointerdown", function(e){
+      dragState = { uid: uid, x: e.clientX, y: e.clientY, active: false };
+    });
+    el.addEventListener("pointermove", function(e){
+      var d = dragState;
+      if (d && d.uid === uid && (Math.abs(e.clientX - d.x) > 12 || Math.abs(e.clientY - d.y) > 12)){
+        d.active = true; dragActive = true;
+        d.x = e.clientX; d.y = e.clientY;
+        showDragGhost(d);
+      }
+    });
+    el.addEventListener("pointerup", function(e){
+      var d = dragState;
+      dragState = null; dragActive = false;
+      hideDragGhost();
+      var phys = null;
+      myHand.forEach(function(c){ if (c.uid === uid) phys = c; });
+      if (!phys) return;
+      if (d && d.active){
+        var disc = $("discard-el");
+        var r = disc ? disc.getBoundingClientRect() : null;
+        if (r && e.clientX >= r.left - 30 && e.clientX <= r.right + 30 && e.clientY >= r.top - 30 && e.clientY <= r.bottom + 30) onCard(phys, ctx);
+      } else {
+        onCard(phys, ctx);
+      }
+    });
+  });
+}
+function showDragGhost(d){
+  hideDragGhost();
+  var phys = null;
+  myHand.forEach(function(c){ if (c.uid === d.uid) phys = c; });
+  if (!phys) return;
+  var el = document.createElement("div");
+  el.className = "drag-ghost";
+  el.id = "drag-ghost";
+  el.style.left = (d.x - 30) + "px";
+  el.style.top = (d.y - 46) + "px";
+  el.innerHTML = cardHTML(faceOfPhys(phys), 60, { dark: P && P.side === "dark" });
+  document.body.appendChild(el);
+}
+function hideDragGhost(){
+  var el = $("drag-ghost");
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+function needsModalC(f, useFlex){
+  return isWildFace(f) || needsTargetForC(f, useFlex) || !!f.flex;
+}
+function onCard(phys, ctx){
+  if (!P || P.phase !== "playing") return;
+  Snd.play("click");
+  var f = faceOfPhys(phys);
+  var myIdx = myPublicIdx();
+  var me = myIdx >= 0 ? P.players[myIdx] : null;
+  var myTurn = myIdx === P.current && !!me && me.seated;
+  if (P.link && P.link.idx === myIdx){
+    if (f.kind === "num" && f.value === P.link.value){
+      spawnOwnPlay(phys);
+      sendAction("playCard", { uid: phys.uid });
+    } else showNotice("リンクでは同じ数字のカードだけ出せます");
+    return;
+  }
+  if (!myTurn){
+    if (ctx.jumpSet[phys.uid]){
+      if (isWildFace(f)){ pendingPlay = { uid: phys.uid, useFlex: false, jump: true }; updateGame(); }
+      else { spawnOwnPlay(phys); sendAction("jumpIn", { uid: phys.uid }); }
+    }
+    return;
+  }
+  if (!ctx.playable[phys.uid]){
+    showNotice(P.pendingDraw > 0 ? "重ねられるカードか、引いてください" : "そのカードは出せません");
+    return;
+  }
+  if (needsModalC(f, false)){ pendingPlay = { uid: phys.uid, useFlex: false, jump: false }; updateGame(); }
+  else { spawnOwnPlay(phys); sendAction("playCard", { uid: phys.uid }); }
+}
+function doPlay(pp){
+  var phys = null;
+  myHand.forEach(function(c){ if (c.uid === pp.uid) phys = c; });
+  if (!phys){ pendingPlay = null; updateGame(); return; }
+  spawnOwnPlay(phys);
+  if (pp.jump) sendAction("jumpIn", { uid: pp.uid, chosenColor: pp.color });
+  else sendAction("playCard", { uid: pp.uid, chosenColor: pp.color, targetId: pp.targetId, useFlex: pp.useFlex });
+  pendingPlay = null;
+  updateGame();
+}
+
+/* ============================================================
+   描画ディスパッチ + 初期化
+   ============================================================ */
+function render(){
+  if (!entered){
+    if (currentScreen !== "entry") showEntry();
+    return;
+  }
+  if (!P){
+    if (currentScreen !== "loading"){
+      currentScreen = "loading";
+      $("screen").innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text)"><p>接続中…</p></div>';
+    }
+    return;
+  }
+  if (P.phase === "lobby") renderLobby();
+  else if (!dragActive) renderGame();
+}
+function showGame(){ render(); }
+window.addEventListener("resize", function(){
+  if (currentScreen === "game" && !dragActive) renderGame();
+});
+setInterval(function(){
+  /* タイマー表示・バナー期限切れの反映 */
+  if (entered && P && P.phase !== "lobby" && currentScreen === "game" && !dragActive) updateGame();
+}, 1000);
+connectMQTT();
+showEntry();
+</script>
+</body>
+</html>
