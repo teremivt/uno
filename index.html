@@ -96,7 +96,7 @@
   .wheel-pop{ position:absolute; left:50%; top:15%; transform:translateX(-50%); z-index:30; border-radius:16px; background:rgba(0,0,0,.7); padding:8px 16px; text-align:center; pointer-events:none; }
   .pending-wrap{ position:absolute; left:0; right:0; bottom:8px; z-index:30; display:flex; justify-content:center; padding:0 12px; pointer-events:none; }
   .pending-card{ width:100%; max-width:448px; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); pointer-events:auto; background:var(--surface); color:var(--text); }
-  .play-modal-wrap{ position:absolute; left:0; right:0; bottom:0; z-index:30; display:flex; justify-content:center; padding:0 12px 12px; }
+  .play-modal-wrap{ position:absolute; left:0; right:0; top:0; z-index:30; display:flex; justify-content:center; padding:46px 12px 0; }
   .play-modal{ width:100%; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); background:var(--surface); color:var(--text); }
   .color-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
   .color-btn{ border:none; border-radius:16px; padding:20px 0; font-weight:900; color:#fff; font-size:15px; }
@@ -157,7 +157,7 @@
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 12:35";
+var BUILD_STAMP = "最終更新：12月31日 12:38";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -2599,7 +2599,7 @@ function updateGame(){
     var pf = faceOfPhys(pendingCard);
     var flexOk = flexOkC(pf);
     var needTarget = needsTargetForC(pf, pendingPlay.useFlex);
-    html += '<div class="play-modal-wrap"><div class="play-modal" style="max-width:' + Math.max(340, 560 * u) + 'px">'
+    html += '<div class="play-modal-wrap"><div class="play-modal" style="max-width:' + Math.max(340, 920 * u) + 'px">'
       + '<div style="display:flex;align-items:center;gap:12px">' + cardHTML(pf, 46, { dark: view.side === "dark", colorAssist: colorAssist })
       + '<div style="font-weight:900">' + (pendingPlay.jump ? "ジャンプインで出す" : "このカードを出す") + '</div><span style="flex:1"></span>'
       + '<button type="button" class="btn" id="btn-modal-close" aria-label="閉じる" style="padding:6px 10px">✕</button></div>';
