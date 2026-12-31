@@ -203,7 +203,7 @@ select.sel{ border:2px solid #b9c8e8; border-radius:10px; font-weight:700; backg
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 13:02";
+var BUILD_STAMP = "最終更新：12月31日 13:05";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -1087,6 +1087,14 @@ function doDraw(s, idx){
 function cpuAct(s){
   var idx = s.current, p = s.players[idx];
   if (!p || !p.cpu || s.phase !== "playing") return;
+  if (s.unoVuln >= 0 && s.unoVuln !== idx && !s.settings.noCallout && s.players[s.unoVuln] && !s.players[s.unoVuln].cpu){
+    if (gRand(s) < 0.7){
+      var vIdx = s.unoVuln; s.unoVuln = -1;
+      drawCards(s, vIdx, 2);
+      gLog(s, p.name + " が " + s.players[vIdx].name + " の宣言忘れを指摘！ 2枚引く");
+      if (s.phase !== "playing") return;
+    }
+  }
   if (s.colorChoice && s.colorChoice.idx === idx){
     s.currentColor = mostCommonColor(s, p);
     gLog(s, p.name + " が " + colorName(s.currentColor) + " を選んだ");
@@ -1111,7 +1119,7 @@ function cpuAct(s){
   if (s.pendingDraw > 0){
     if (playable.length > 0){
       var pick0 = playable[Math.floor(gRand(s) * playable.length)];
-      p.unoReady = p.hand.length === 2;
+      p.unoReady = p.hand.length === 2 && gRand(s) < 0.6;
       applyPlay(s, idx, pick0.card, { chosenColor: mostCommonColor(s, p) });
     } else {
       var n = s.pendingDraw;
@@ -1126,7 +1134,7 @@ function cpuAct(s){
     p.hand.forEach(function(c){ if (c.uid === s.drawnUid) card = c; });
     var top = gTopFace(s);
     if (card && top && matchesFace(s, gFaceOf(s, card), top)){
-      p.unoReady = p.hand.length === 2;
+      p.unoReady = p.hand.length === 2 && gRand(s) < 0.6;
       applyPlay(s, idx, card, { chosenColor: mostCommonColor(s, p), targetIdx: cpuTarget(s, idx) });
     } else {
       setTurn(s, nextAlive(s, idx, 1));
@@ -1138,7 +1146,7 @@ function cpuAct(s){
   var sorted = playable.slice().sort(function(a, b){ return rank(a.face) - rank(b.face); });
   var pool = sorted.filter(function(x){ return rank(x.face) === rank(sorted[0].face); });
   var pick = pool[Math.floor(gRand(s) * pool.length)];
-  p.unoReady = p.hand.length === 2;
+  p.unoReady = p.hand.length === 2 && gRand(s) < 0.6;
   applyPlay(s, idx, pick.card, { chosenColor: mostCommonColor(s, p), targetIdx: cpuTarget(s, idx), useFlex: false });
 }
 function autoResolve(s){
