@@ -94,7 +94,7 @@
   .uno-banner{ position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; pointer-events:none; }
   .uno-banner .big{ font-weight:900; font-style:italic; color:#ffd83d; text-shadow:3px 3px 0 #c40e0e, 0 6px 24px rgba(0,0,0,.5); letter-spacing:-.03em; text-align:center; }
   .wheel-pop{ position:absolute; left:50%; top:15%; transform:translateX(-50%); z-index:30; border-radius:16px; background:rgba(0,0,0,.7); padding:8px 16px; text-align:center; pointer-events:none; }
-  .pending-wrap{ position:absolute; left:0; right:0; bottom:8px; z-index:30; display:flex; justify-content:center; padding:0 12px; pointer-events:none; }
+  .pending-wrap{ position:absolute; left:14px; right:auto; bottom:auto; top:50%; transform:translateY(-50%); z-index:30; display:flex; justify-content:flex-start; padding:0; pointer-events:none; }
   .pending-card{ width:100%; max-width:448px; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); pointer-events:auto; background:var(--surface); color:var(--text); }
   .play-modal-wrap{ position:absolute; left:0; right:0; top:0; z-index:30; display:flex; justify-content:center; padding:46px 12px 0; }
   .play-modal{ position:relative; width:100%; border-radius:20px; padding:12px 14px; box-shadow:0 20px 50px rgba(0,0,0,.5); background:var(--surface); color:var(--text); }
@@ -203,7 +203,7 @@ select.sel{ border:2px solid #b9c8e8; border-radius:10px; font-weight:700; backg
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 13:10";
+var BUILD_STAMP = "最終更新：12月31日 13:13";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
