@@ -136,6 +136,52 @@
 
   .ucard{ position:relative; overflow:hidden; flex-shrink:0; }
 </style>
+<style>
+/* ロビー見直し: 色多用・横幅活用 */
+.lobby-wrap{ background:radial-gradient(ellipse at 50% 28%, #12805a 0%, #0b5d43 55%, #073f2d 100%); }
+.lobby-main{ max-width:1560px; padding:0 20px 28px; }
+@media (min-width:1024px){ .lobby-main{ grid-template-columns:minmax(320px,400px) 1fr; column-gap:24px; } }
+.panel-card{ border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,.35); padding:18px; }
+.lobby-main h2{ font-size:21px !important; border-left:7px solid #e23636; padding-left:10px; line-height:1.25; }
+.variant-grid{ gap:10px; }
+.variant-btn{ display:flex; align-items:center; gap:12px; border:2px solid #c9d4ea; border-top-width:7px; padding:12px 14px; }
+.variant-btn .vthumb{ flex-shrink:0; line-height:0; }
+.variant-btn .vthumb .ucard{ border-radius:7px; box-shadow:0 3px 8px rgba(0,0,0,.35); }
+.variant-btn .vtext{ min-width:0; }
+.variant-btn .vname{ font-size:17px; }
+.variant-btn .vdesc{ font-size:12.5px; color:#45536e; margin-top:3px; }
+.variant-btn.sel .vdesc{ color:rgba(255,255,255,.88); }
+.variant-btn[data-variant="standard"]{ border-top-color:#e23636; background:#fdeeee; }
+.variant-btn[data-variant="standard"].sel{ background:#e23636; border-color:#e23636; color:#fff; }
+.variant-btn[data-variant="flip"]{ border-top-color:#8e44ad; background:#f4ecf7; }
+.variant-btn[data-variant="flip"].sel{ background:#8e44ad; border-color:#8e44ad; color:#fff; }
+.variant-btn[data-variant="nomercy"]{ border-top-color:#1f2937; background:#eceff3; }
+.variant-btn[data-variant="nomercy"].sel{ background:#1f2937; border-color:#1f2937; color:#fff; }
+.variant-btn[data-variant="allwild"]{ border-top-color:#f59e0b; background:#fef6e0; }
+.variant-btn[data-variant="allwild"].sel{ background:#f59e0b; border-color:#f59e0b; color:#fff; }
+.variant-btn[data-variant="attack"]{ border-top-color:#ea580c; background:#fff1e6; }
+.variant-btn[data-variant="attack"].sel{ background:#ea580c; border-color:#ea580c; color:#fff; }
+.variant-btn[data-variant="spin"]{ border-top-color:#0d9488; background:#e6f7f4; }
+.variant-btn[data-variant="spin"].sel{ background:#0d9488; border-color:#0d9488; color:#fff; }
+.variant-btn[data-variant="flex"]{ border-top-color:#2563eb; background:#e8effd; }
+.variant-btn[data-variant="flex"].sel{ background:#2563eb; border-color:#2563eb; color:#fff; }
+.variant-btn[data-variant="dare"]{ border-top-color:#db2777; background:#fdeaf3; }
+.variant-btn[data-variant="dare"].sel{ background:#db2777; border-color:#db2777; color:#fff; }
+.variant-btn[data-variant="party"]{ border-top-color:#c026d3; background:#fae8fc; }
+.variant-btn[data-variant="party"].sel{ background:#c026d3; border-color:#c026d3; color:#fff; }
+.variant-btn[data-variant="teams"]{ border-top-color:#0891b2; background:#e6f6fb; }
+.variant-btn[data-variant="teams"].sel{ background:#0891b2; border-color:#0891b2; color:#fff; }
+.variant-btn[data-variant="speed"]{ border-top-color:#ca8a04; background:#fdf6e0; }
+.variant-btn[data-variant="speed"].sel{ background:#ca8a04; border-color:#ca8a04; color:#fff; }
+.panel-settings .divide{ display:grid; grid-template-columns:1fr 1fr; column-gap:22px; }
+.panel-settings .divide > * + *{ border-top:none; }
+.panel-settings .toggle-row{ background:#f0f4fd; border-radius:12px; padding:10px 12px; margin-top:8px; border-left:6px solid #1256a0; }
+.panel-settings .toggle-row .note{ color:#4a5872; }
+.panel-settings .toggle-row input{ accent-color:#e23636; }
+.chip{ background:#eef4ff; border:1.5px solid #c9d8f5; }
+select.sel{ border:2px solid #b9c8e8; border-radius:10px; font-weight:700; background:#fff; color:var(--text); }
+.btn-red{ background:linear-gradient(180deg,#e8443a,#b30d0d); box-shadow:0 8px 20px rgba(226,54,54,.45); }
+</style>
 </head>
 <body>
 <div id="warn-banner" class="hidden"></div>
@@ -157,7 +203,7 @@
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 12:51";
+var BUILD_STAMP = "最終更新：12月31日 12:55";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -2136,6 +2182,7 @@ function showEntry(){
 /* ============================================================
    ロビー
    ============================================================ */
+var VARIANT_CARD = { standard:{ color:"red", kind:"num", value:7 }, flip:{ color:"blue", kind:"flip" }, nomercy:{ color:"wild", kind:"wild10" }, allwild:{ color:"wild", kind:"swapHands" }, attack:{ color:"wild", kind:"wildHit4" }, spin:{ color:"green", kind:"num", value:7, spin:true }, flex:{ color:"red", kind:"skip", flexAlt:"skipAll" }, dare:{ color:"wild", kind:"wildDare" }, party:{ color:"wild", kind:"pointing" }, teams:{ color:"blue", kind:"reverse" }, speed:{ color:"red", kind:"skip" } };
 function renderLobby(){
   currentScreen = "lobby";
   var view = P, s = view.settings;
@@ -2149,7 +2196,7 @@ function renderLobby(){
       + '</span>';
   }).join("");
   var variants = VARIANTS.map(function(v){
-    return '<button type="button" class="variant-btn' + (s.variant === v.id ? " sel" : "") + '" data-variant="' + v.id + '" aria-pressed="' + (s.variant === v.id) + '"><span class="vname">' + esc(v.name) + '</span><span class="vdesc">' + esc(v.desc) + '</span></button>';
+    return '<button type="button" class="variant-btn' + (s.variant === v.id ? " sel" : "") + '" data-variant="' + v.id + '" aria-pressed="' + (s.variant === v.id) + '"><span class="vthumb">' + cardHTML(VARIANT_CARD[v.id], 46, {}) + '</span><span class="vtext"><span class="vname">' + esc(v.name) + '</span><span class="vdesc">' + esc(v.desc) + '</span></span></button>';
   }).join("");
   function toggleRow(label, key, note){
     return '<label class="toggle-row"><span style="font-size:14px">' + label + (note ? '<span class="note">' + note + '</span>' : '') + '</span>'
@@ -2847,6 +2894,8 @@ function doPlay(pp){
    描画ディスパッチ + 初期化
    ============================================================ */
 function render(){
+  var nbEl = $("netbar");
+  if (nbEl) nbEl.style.display = (entered && P && P.phase === "lobby") ? "none" : "flex";
   if (!entered){
     if (currentScreen !== "entry") showEntry();
     return;
