@@ -97,9 +97,9 @@
   .pending-wrap{ position:absolute; left:0; right:0; bottom:8px; z-index:30; display:flex; justify-content:center; padding:0 12px; pointer-events:none; }
   .pending-card{ width:100%; max-width:448px; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); pointer-events:auto; background:var(--surface); color:var(--text); }
   .play-modal-wrap{ position:absolute; left:0; right:0; top:0; z-index:30; display:flex; justify-content:center; padding:46px 12px 0; }
-  .play-modal{ width:100%; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); background:var(--surface); color:var(--text); }
-  .color-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-  .color-btn{ border:none; border-radius:16px; padding:20px 0; font-weight:900; color:#fff; font-size:15px; }
+  .play-modal{ position:relative; width:100%; border-radius:24px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.5); background:var(--surface); color:var(--text); }
+  .color-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:50%; margin:0 auto; }
+  .color-btn{ border:none; border-radius:16px; padding:20px 0; font-weight:900; color:#fff; font-size:30px; }
   .target-chip{ border:1px solid var(--border); border-radius:999px; padding:8px 12px; font-size:14px; font-weight:700; background:var(--bg); color:var(--text); }
   .target-chip.sel{ background:#e23636; color:#fff; border-color:#e23636; }
   .logpanel{ position:absolute; right:0; top:0; bottom:0; z-index:30; overflow-y:auto; padding:12px; background:rgba(10,16,28,.94); color:#e5e7eb; }
@@ -157,7 +157,7 @@
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 12:38";
+var BUILD_STAMP = "最終更新：12月31日 12:51";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -2600,9 +2600,7 @@ function updateGame(){
     var flexOk = flexOkC(pf);
     var needTarget = needsTargetForC(pf, pendingPlay.useFlex);
     html += '<div class="play-modal-wrap"><div class="play-modal" style="max-width:' + Math.max(340, 920 * u) + 'px">'
-      + '<div style="display:flex;align-items:center;gap:12px">' + cardHTML(pf, 46, { dark: view.side === "dark", colorAssist: colorAssist })
-      + '<div style="font-weight:900">' + (pendingPlay.jump ? "ジャンプインで出す" : "このカードを出す") + '</div><span style="flex:1"></span>'
-      + '<button type="button" class="btn" id="btn-modal-close" aria-label="閉じる" style="padding:6px 10px">✕</button></div>';
+      + '<button type="button" class="btn" id="btn-modal-close" aria-label="閉じる" style="position:absolute;top:8px;right:10px;padding:2px 8px">✕</button>';
     if (pf.flex && !pendingPlay.jump){
       html += '<div style="display:flex;gap:8px;margin-top:12px">'
         + '<button type="button" class="btn" id="btn-flex-off" style="flex:1;font-weight:900;' + (!pendingPlay.useFlex ? "background:#1256A0;color:#fff;border-color:#1256A0" : "") + '">通常の効果</button>'
@@ -2610,7 +2608,7 @@ function updateGame(){
         + (flexOk ? "" : '<p style="font-size:11px;margin:4px 0 0;color:var(--dim)">フレックス条件：同じ色のカードをもう1枚持っていること</p>');
     }
     if (isWildFace(pf)){
-      html += '<p style="font-size:12px;font-weight:700;margin:12px 0 6px">色を選ぶ</p>' + colorGridHTML(pendingPlay.color);
+      html += '<p style="font-size:24px;font-weight:700;margin:12px 0 6px">色を選ぶ</p>' + colorGridHTML(pendingPlay.color);
     }
     if (needTarget){
       html += '<p style="font-size:12px;font-weight:700;margin:12px 0 6px">対象を選ぶ</p><div style="display:flex;flex-wrap:wrap;gap:6px">'
@@ -2619,9 +2617,7 @@ function updateGame(){
           return '<button type="button" class="target-chip' + (pendingPlay.targetId === p.id ? " sel" : "") + '" data-target="' + esc(p.id) + '">' + esc(p.name) + '（' + p.handCount + '枚）</button>';
         }).join("") + '</div>';
     }
-    var canPlay = (!isWildFace(pf) || pendingPlay.color) && (!needTarget || pendingPlay.targetId);
-    html += '<button type="button" class="btn btn-red" id="btn-modal-play" style="width:100%;margin-top:16px;padding:14px;font-size:18px"' + (canPlay ? "" : " disabled") + '>出す</button>'
-      + '</div></div>';
+    html += '</div></div>';
   }
   /* end overlay */
   if (view.phase === "roundEnd" || view.phase === "matchEnd"){
@@ -2735,16 +2731,16 @@ function wireGame(ctx){
   Array.prototype.forEach.call(document.querySelectorAll("[data-color-pick]"), function(b){
     b.addEventListener("click", function(){
       var c = b.getAttribute("data-color-pick");
-      if (pendingPlay){ pendingPlay.color = c; updateGame(); }
+      if (pendingPlay){ pendingPlay.color = c; if (!tryAutoPlay()) updateGame(); }
       else if (view.colorChoice) sendAction("chooseColor", { color: c });
     });
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-target]"), function(b){
-    b.addEventListener("click", function(){ if (pendingPlay){ pendingPlay.targetId = b.getAttribute("data-target"); updateGame(); } });
+    b.addEventListener("click", function(){ if (pendingPlay){ pendingPlay.targetId = b.getAttribute("data-target"); if (!tryAutoPlay()) updateGame(); } });
   });
   on("btn-modal-close", function(){ pendingPlay = null; updateGame(); });
-  on("btn-flex-off", function(){ if (pendingPlay){ pendingPlay.useFlex = false; pendingPlay.targetId = undefined; updateGame(); } });
-  on("btn-flex-on", function(){ if (pendingPlay){ pendingPlay.useFlex = true; pendingPlay.targetId = undefined; updateGame(); } });
+  on("btn-flex-off", function(){ if (pendingPlay){ pendingPlay.useFlex = false; pendingPlay.targetId = undefined; if (!tryAutoPlay()) updateGame(); } });
+  on("btn-flex-on", function(){ if (pendingPlay){ pendingPlay.useFlex = true; pendingPlay.targetId = undefined; if (!tryAutoPlay()) updateGame(); } });
   on("btn-modal-play", function(){ if (pendingPlay) doPlay(pendingPlay); });
   /* hand cards: tap to play, drag to the discard pile to play */
   Array.prototype.forEach.call(document.querySelectorAll("[data-hand-uid]"), function(el){
@@ -2824,6 +2820,17 @@ function onCard(phys, ctx){
   }
   if (needsModalC(f, false)){ pendingPlay = { uid: phys.uid, useFlex: false, jump: false }; updateGame(); }
   else { spawnOwnPlay(phys); sendAction("playCard", { uid: phys.uid }); }
+}
+function tryAutoPlay(){
+  if (!pendingPlay) return false;
+  var phys = null;
+  myHand.forEach(function(c){ if (c.uid === pendingPlay.uid) phys = c; });
+  if (!phys) return false;
+  var f = faceOfPhys(phys);
+  if (isWildFace(f) && !pendingPlay.color) return false;
+  if (needsTargetForC(f, pendingPlay.useFlex) && !pendingPlay.targetId) return false;
+  doPlay(pendingPlay);
+  return true;
 }
 function doPlay(pp){
   var phys = null;
