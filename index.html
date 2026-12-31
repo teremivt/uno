@@ -155,7 +155,7 @@
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 11:53";
+var BUILD_STAMP = "最終更新：12月31日 12:25";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -2469,7 +2469,7 @@ function updateGame(){
   var centerCardW = Math.max(40, Math.round(96 * u));
   var handCardW = handPhys.length <= 7 ? Math.round(92 * u) : handPhys.length <= 10 ? Math.round(82 * u) : handPhys.length <= 14 ? Math.round(70 * u) : handPhys.length <= 20 ? Math.round(58 * u) : Math.round(48 * u);
   var fanStep = handPhys.length > 1 ? Math.min(7, 56 / handPhys.length) : 0;
-  var miniBackW = Math.max(13, Math.round(24 * u));
+  var miniBackW = Math.max(32, Math.round(60 * u));
   var colorChoices = view.side === "dark" ? DARK_COLORS : LIGHT_COLORS;
   /* 相方（チーム戦） */
   var partnerPubIdx = -1;
