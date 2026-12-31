@@ -157,7 +157,7 @@
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 12:31";
+var BUILD_STAMP = "最終更新：12月31日 12:33";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -246,7 +246,7 @@ var Snd = (function(){
 
 /* ---------- card faces / rendering (uno-2 と同じデザイン仕様) ---------- */
 var COLOR_HEX = { red:"#C40E0E", yellow:"#E8C832", green:"#2E9E4F", blue:"#1256A0", pink:"#E84393", teal:"#0FA3A3", purple:"#7D3C98", orange:"#E67E22", wild:"#171717" };
-var COLOR_LABEL = { red:"赤", yellow:"黄", green:"緑", blue:"青", pink:"ピンク", teal:"ティール", purple:"紫", orange:"オレンジ", wild:"ワイルド" };
+var COLOR_LABEL = { red:"赤", yellow:"黄", green:"緑", blue:"青", pink:"ピンク", teal:"ティール", purple:"むらさき", orange:"オレンジ", wild:"ワイルド" };
 var COLOR_MARK = { red:"●", yellow:"▲", green:"■", blue:"◆", pink:"★", teal:"⬟", purple:"⬢", orange:"✚", wild:"✦" };
 var WILD_KINDS = { wild:1, wild2:1, wild4:1, wild6:1, wild10:1, wildDrawColor:1, wildRoulette:1, wildHit4:1, pointing:1, wildDare:1, tradeHands:1, swapHands:1, targetDraw2:1, wildSkip:1, wildReverse:1, wildSkip2:1 };
 function isWildFace(f){ return !!WILD_KINDS[f.kind]; }
@@ -2548,7 +2548,7 @@ function updateGame(){
     + '</div>';
   /* UNO banner / wheel */
   if (view.unoBanner && now - view.unoBanner.at < 4000 && view.players[view.unoBanner.idx]){
-    html += '<div class="uno-banner"><div class="uno-pop" style="text-align:center"><div class="big" style="font-size:' + Math.max(40, 84 * u) + 'px">UNO!</div>'
+    html += '<div class="uno-banner"><div style="text-align:center"><div class="big" style="font-size:' + Math.max(40, 84 * u) + 'px">UNO!</div>'
       + '<div style="color:#fff;font-weight:900;font-size:' + Math.max(12, 17 * u) + 'px;text-shadow:0 2px 6px rgba(0,0,0,.8)">' + esc(view.players[view.unoBanner.idx].name) + '</div></div></div>';
   }
   if (view.wheel && now - view.wheel.at < 5000){
