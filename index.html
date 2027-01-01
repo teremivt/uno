@@ -78,7 +78,7 @@
   .sel-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:16px; }
 
   /* ---------- game stage ---------- */
-  .game-wrap{ min-height:100vh; display:flex; flex-direction:column; background:#0a1120; }
+  .game-wrap{ min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:#0a1120; }
   .stage-holder{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; }
   .portrait-note{ font-size:12px; font-weight:700; color:#9fb0cc; padding-bottom:4px; }
   .stage{ position:relative; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.5); background:radial-gradient(ellipse at center,#12805a 0%,#0b5d43 55%,#073f2d 100%); flex-shrink:0; }
@@ -203,7 +203,7 @@ select.sel{ border:2px solid #b9c8e8; border-radius:10px; font-weight:700; backg
    ============================================================ */
 var VER = 1;
 var BASE = "teremi-uno/v1/main";
-var BUILD_STAMP = "最終更新：12月31日 13:13";
+var BUILD_STAMP = "最終更新：1月1日 22:26";
 
 /* ---------- utils ---------- */
 function $(id){ return document.getElementById(id); }
@@ -1712,13 +1712,41 @@ function restoreMyHand(){
   } catch (e) {}
 }
 
+/* ---------- 進行役の状態を公開投影から復元（ロビー等、手札が要らない場面用） ---------- */
+function rebuildGFromP(){
+  if (!P) return false;
+  var s = freshState();
+  s.settings = JSON.parse(JSON.stringify(P.settings));
+  s.phase = P.phase; s.round = P.round; s.matchId = P.matchId;
+  s.teamScores = P.teamScores.slice(); s.log = P.log.slice();
+  s.players = P.players.map(function(pp){
+    return { id: pp.id, name: pp.name, cpu: pp.cpu, lastSeen: presence[pp.id] ? presence[pp.id].ts : 0,
+      seated: pp.seated, wantsPlay: false, hand: [], score: pp.score, eliminated: pp.eliminated, unoReady: false, dareList: pp.dareList.slice() };
+  });
+  s.destroyedAtMs = P.destroyedAtMs;
+  G = s;
+  return true;
+}
+function acquireG(){
+  if (G) return true;
+  if (P && P.players.length && P.phase !== "playing") rebuildGFromP();
+  if (!G && !(P && P.players.length)) G = freshState();
+  return !!G;
+}
+
 /* ---------- アクション送信 ---------- */
 function sendAction(kind, payload){
   publishPresence();
   var act = { kind: kind, playerId: me.id, name: me.name, joinTs: me.joinTs, ts: Date.now() };
   if (payload) Object.keys(payload).forEach(function(k){ act[k] = payload[k]; });
+  /* 部屋の状態がまだ届いていない入室は、空の状態を配信して全員を落とさないよう進行役へ回す */
+  if (kind === "enter" && !P && freshPresenceIds().length > 1){
+    var dto = driverId();
+    if (dto && dto !== me.id){ act.to = dto; pub(BASE + "/act", act, false); }
+    return;
+  }
   if (amDriver() || (kind === "enter" && !P) || (kind === "destroyRoom" && !driverId())){
-    if (!G) G = freshState();
+    if (!acquireG()){ showNotice("進行役の準備中です。少し待ってからもう一度試してください"); return; }
     var err = applyAction(G, act);
     if (err) showNotice(err);
     else publishState();
@@ -1729,7 +1757,7 @@ function sendAction(kind, payload){
   act.to = driverId();
   if (!act.to){
     if (kind === "destroyRoom" || kind === "enter"){
-      if (!G) G = freshState();
+      if (!acquireG()){ showNotice("進行役の準備中です。少し待ってからもう一度試してください"); return; }
       var err2 = applyAction(G, act);
       if (err2) showNotice(err2);
       else publishState();
@@ -1901,7 +1929,10 @@ function onMessage(topic, payload){
     var clean = sanitizePublic(data.state); if (!clean) return;
     /* フィールド単位で取り込む（欠けたフィールドは手元の値を残す） */
     var merged = P ? JSON.parse(JSON.stringify(P)) : {};
-    Object.keys(clean).forEach(function(k){ merged[k] = clean[k]; });
+    var guardPlayers = entered && P && clean.players && clean.players.length > 0
+      && !clean.players.some(function(pp){ return pp.id === me.id; })
+      && data.stampBy && driverId() && data.stampBy !== driverId() && !clean.destroyedAtMs;
+    Object.keys(clean).forEach(function(k){ if (k === "players" && guardPlayers) return; merged[k] = clean[k]; });
     P = merged;
     PStamp = cs || data.stamp;
     if (amDriver() && G && data.stampBy !== me.id){
@@ -2352,9 +2383,15 @@ var prevSnap = null, shellKey = "";
 
 function stageGeom(){
   var w = window.innerWidth, h = window.innerHeight;
+  var portrait = h > w;
+  var mobile = portrait || w < 1024;
+  if (mobile){
+    var u = portrait ? Math.min(0.62, Math.max(w / 1280, h / 1550)) : w / 1280;
+    return { w: w, h: h, winW: w, winH: h, u: u, mobile: true, portrait: portrait };
+  }
   var stageW = Math.min(w, Math.max(280, (h - 92) * 16 / 9));
   stageW = Math.min(stageW, w);
-  return { w: stageW, h: stageW * 9 / 16, winW: w, winH: h };
+  return { w: stageW, h: stageW * 9 / 16, winW: w, winH: h, u: stageW / 1280, mobile: false, portrait: false };
 }
 function centerOfEl(el){
   var box = $("stage-box");
@@ -2397,7 +2434,7 @@ function removeFly(id){
   if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 function spawnOwnPlay(phys){
-  var g = stageGeom(), u = g.w / 1280;
+  var g = stageGeom(), u = g.u;
   var centerCardW = Math.max(40, Math.round(96 * u));
   var from = centerOfEl(document.querySelector('[data-hand-uid="' + phys.uid + '"]')) || centerOfEl($("my-area"));
   var to = centerOfEl($("discard-el"));
@@ -2415,7 +2452,7 @@ function processTransitions(){
   var pv = prevSnap;
   prevSnap = snap;
   if (!pv || P.phase !== "playing" || pv.phase !== "playing") return;
-  var g = stageGeom(), u = g.w / 1280;
+  var g = stageGeom(), u = g.u;
   var centerCardW = Math.max(40, Math.round(96 * u));
   var discardC = centerOfEl($("discard-el"));
   var deckC = centerOfEl($("deck-el"));
@@ -2458,11 +2495,11 @@ function buildGameShell(){
   var g = stageGeom();
   shellKey = g.w + "x" + g.h;
   var html = '<div class="game-wrap"><div class="stage-holder">'
-    + (g.winH > g.winW ? '<p class="portrait-note">横画面にすると大きく遊べます</p>' : '')
+    + (!g.mobile && g.winH > g.winW ? '<p class="portrait-note">横画面にすると大きく遊べます</p>' : '')
     + '<div id="stage-box" style="position:relative;width:' + g.w + 'px;height:' + g.h + 'px">'
     + '<div id="stage-content" style="position:absolute;inset:0"></div>'
     + '<div id="fly-layer" style="position:absolute;inset:0;z-index:40;pointer-events:none;overflow:hidden"></div>'
-    + '</div></div>' + footerHTML() + '</div>';
+    + '</div></div>' + (g.mobile ? '' : footerHTML()) + '</div>';
   $("screen").innerHTML = html;
   currentScreen = "game";
   flies = [];
@@ -2477,7 +2514,7 @@ function updateGame(){
   var content = $("stage-content");
   if (!content || !P) return;
   var view = P;
-  var g = stageGeom(), u = g.w / 1280;
+  var g = stageGeom(), u = g.u;
   var myIdx = myPublicIdx();
   var me = myIdx >= 0 ? view.players[myIdx] : null;
   var myTurn = view.phase === "playing" && myIdx === view.current && !!me && me.seated;
@@ -2557,10 +2594,12 @@ function updateGame(){
   seatedOrder.forEach(function(pi, kk){
     var p = view.players[pi];
     var posXY = posSet[kk] || [50, 2];
+    if (g.portrait) posXY = [Math.min(86, Math.max(14, posXY[0])), posXY[1]];
+    var seatW = Math.max(96, 190 * u); if (g.portrait) seatW = Math.min(seatW, Math.round(g.w * 0.34));
     var timer = timerFor(p, pi);
     var isCur = view.current === pi && view.phase === "playing";
     var avatarBg = p.eliminated ? "#6b7280" : "hsl(" + ((pi * 67) % 360) + " 65% 42%)";
-    html += '<div class="seat" data-seat="' + pi + '" style="left:' + posXY[0] + '%;top:' + (posXY[1] + 4) + '%;width:' + Math.max(96, 190 * u) + 'px">'
+    html += '<div class="seat" data-seat="' + pi + '" style="left:' + posXY[0] + '%;top:' + (posXY[1] + 4) + '%;width:' + seatW + 'px">'
       + '<div style="display:flex;align-items:center;gap:6px">'
       + '<div class="avatar" style="width:' + Math.max(30, 46 * u) + 'px;height:' + Math.max(30, 46 * u) + 'px;font-size:' + Math.max(13, 19 * u) + 'px;background:' + avatarBg + ';box-shadow:' + (isCur ? "0 0 0 3px #FFC93C, 0 0 18px #FFC93C" : "0 0 0 2px rgba(255,255,255,.5)") + '">'
       + esc(p.name.slice(0, 1))
